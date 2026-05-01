@@ -2,6 +2,8 @@ export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 export type Goal = "lose_weight" | "gain_weight" | "maintain" | "fitness";
 export type Difficulty = "easy" | "medium" | "hard";
 export type SubscriptionTier = "free" | "pro" | "business";
+export type IngredientCategory = "meat" | "vegetable" | "dairy" | "grain" | "fruit" | "spice" | "oil" | "other";
+export type ActivityLevel = "low" | "medium" | "high";
 
 export interface Recipe {
   id: string;
@@ -18,7 +20,9 @@ export interface Recipe {
   difficulty: Difficulty;
   image_url: string | null;
   description_mn: string | null;
+  instructions_mn: string | null;
   is_published: boolean;
+  view_count: number;
   created_at: string;
   updated_at: string;
 }
@@ -27,7 +31,7 @@ export interface Ingredient {
   id: string;
   name_mn: string;
   name_en: string | null;
-  category: string;
+  category: IngredientCategory;
   calories_per_100g: number;
   protein_per_100g: number;
   carbs_per_100g: number;
@@ -59,10 +63,10 @@ export interface UserProfile {
   age: number;
   weight_kg: number;
   height_cm: number;
-  goal: Goal;
+  goal: Goal | null;
   conditions: string[];
   allergies: string[];
-  activity_level: string;
+  activity_level: ActivityLevel | null;
   subscription_tier: SubscriptionTier;
   created_at: string;
 }
@@ -126,9 +130,19 @@ export type ApiResponse<T> =
       error: string;
     };
 
+export type RecommendRecipe = {
+  id?: string;
+  name_mn: string;
+  calories?: number;
+  reason?: string;
+  tip?: string;
+};
+
 export type RecommendResponse = {
-  recipes: Recipe[];
-  message: string;
+  recipes?: RecommendRecipe[];
+  recommendations?: RecommendRecipe[];
+  message?: string;
+  error?: string;
 };
 
 export type MealPlanDay = {

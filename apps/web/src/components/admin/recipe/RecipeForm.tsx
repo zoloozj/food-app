@@ -1,0 +1,144 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
+
+import { RecipeCheckboxGroup, type ConditionOption } from "@/components/admin/recipe/RecipeCheckboxGroup";
+import { Input, Select, Textarea } from "@/components/admin/FormFields";
+import { createClient } from "@/lib/supabase/client";
+import type { Database, Recipe } from "@/types/database";
+
+const schema = z.object({
+  name_mn: z.string().min(1, "Нэр оруулна уу"),
+  name_en: z.string().optional(),
+  meal_type: z.enum(["breakfast", "lunch", "dinner", "snack"]),
+  calories: z.number().min(0),
+  protein_g: z.number().min(0),
+  carbs_g: z.number().min(0),
+  fat_g: z.number().min(0),
+  prep_minutes: z.number().min(1),
+  difficulty: z.enum(["easy", "medium", "hard"]),
+  description_mn: z.string().optional(),
+  instructions_mn: z.string().optional(),
+  suitable_for: z.array(z.string()),
+  avoid_if: z.array(z.string()),
+  is_published: z.boolean(),
+});
+
+type RecipeFormValues = z.infer<typeof schema>;
+type ArrayField = "suitable_for" | "avoid_if";
+type RecipeInsert = Database["public"]["Tables"]["recipes"]["Insert"];
+
+const conditionOptions: ConditionOption[] = [
+  { value: "general", label: "Ерөнхий" },
+  { value: "diabetes", label: "Чихрийн шижин" },
+  { value: "weight_loss", label: "Жин хасах" },
+  { value: "fitness", label: "Фитнес" },
+  { value: "hypertension", label: "Цусны даралт" },
+  { value: "anemia", label: "Цус багадалт" },
+];
+
+function defaults(recipe?: Recipe): RecipeFormValues {
+  return {
+    name_mn: recipe?.name_mn ?? "",
+    name_en: recipe?.name_en ?? "",
+    meal_type: recipe?.meal_type ?? "lunch",
+    calories: recipe?.calories ?? 0,
+    protein_g: recipe?.protein_g ?? 0,
+    carbs_g: recipe?.carbs_g ?? 0,
+    fat_g: recipe?.fat_g ?? 0,
+    prep_minutes: recipe?.prep_minutes ?? 30,
+    difficulty: recipe?.difficulty ?? "easy",
+    description_mn: recipe?.description_mn ?? "",
+    instructions_mn: recipe?.instructions_mn ?? "",
+    suitable_for: recipe?.suitable_for ?? ["general"],
+    avoid_if: recipe?.avoid_if ?? [],
+    is_published: recipe?.is_published ?? false,
+  };
+}
+
+export function RecipeForm({ recipe }: { recipe?: Recipe }) {
+  const router = useRouter();
+  const supabase = createClient();
+  const [loading, setLoading] = useState(false);
+  const form = useForm<RecipeFormValues>({ resolver: zodResolver(schema), defaultValues: defaults(recipe) });
+  const { register, control, handleSubmit, setValue, formState } = form;
+  const suitableFor = useWatch({ control, name: "suitable_for" });
+  const avoidIf = useWatch({ control, name: "avoid_if" });
+
+  function toggleArray(field: ArrayField, value: string) {
+    const current = form.getValues(field);
+    setValue(field, current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
+  }
+
+  async function onSubmit(values: RecipeFormValues) {
+    setLoading(true);
+    const payload: RecipeInsert = {
+      ...values,
+      name_en: values.name_en || null,
+      description_mn: values.description_mn || null,
+      instructions_mn: values.instructions_mn || null,
+      image_url: recipe?.image_url ?? null,
+      view_count: recipe?.view_count ?? 0,
+    };
+    const result = recipe
+      ? await supabase.from("recipes").update(payload).eq("id", recipe.id)
+      : await supabase.from("recipes").insert(payload);
+    setLoading(false);
+
+    if (result.error) {
+      toast.error("Жор хадгалахад алдаа гарлаа");
+      return;
+    }
+
+    toast.success(recipe ? "Жор шинэчлэгдлээ" : "Жор нэмэгдлээ");
+    router.push("/admin/recipes");
+    router.refresh();
+  }
+
+  return (
+    <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-5">
+          <Input label="Монгол нэр" error={formState.errors.name_mn?.message} {...register("name_mn")} />
+          <Input label="Англи нэр" {...register("name_en")} />
+          <Select label="Хоолны төрөл" {...register("meal_type")}>
+            <option value="breakfast">Өглөөний хоол</option>
+            <option value="lunch">Өдрийн хоол</option>
+            <option value="dinner">Оройн хоол</option>
+            <option value="snack">Зууш</option>
+          </Select>
+          <Select label="Хүндрэл" {...register("difficulty")}>
+            <option value="easy">Хялбар</option>
+            <option value="medium">Дунд</option>
+            <option value="hard">Хэцүү</option>
+          </Select>
+        </section>
+        <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-5">
+          <Input label="Калори (ккал)" type="number" {...register("calories", { valueAsNumber: true })} />
+          <Input label="Уураг (г)" type="number" step="0.01" {...register("protein_g", { valueAsNumber: true })} />
+          <Input label="Нүүрс ус (г)" type="number" step="0.01" {...register("carbs_g", { valueAsNumber: true })} />
+          <Input label="Өөх тос (г)" type="number" step="0.01" {...register("fat_g", { valueAsNumber: true })} />
+          <Input label="Бэлтгэх хугацаа (мин)" type="number" {...register("prep_minutes", { valueAsNumber: true })} />
+        </section>
+      </div>
+      <Textarea label="Тайлбар" {...register("description_mn")} />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <RecipeCheckboxGroup title="Тохирох нөхцөл" options={conditionOptions} values={suitableFor ?? []} onToggle={(v) => toggleArray("suitable_for", v)} />
+        <RecipeCheckboxGroup title="Зайлсхийх нөхцөл" options={conditionOptions} values={avoidIf ?? []} onToggle={(v) => toggleArray("avoid_if", v)} />
+      </div>
+      <Textarea label="Хийх арга" rows={8} {...register("instructions_mn")} />
+      <label className="flex items-center gap-3 text-sm font-medium text-gray-800">
+        <input className="h-5 w-5 accent-orange-500" type="checkbox" {...register("is_published")} />
+        Нийтлэх
+      </label>
+      <button className="rounded-lg bg-orange-500 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:bg-orange-300" disabled={loading} type="submit">
+        {loading ? "Хадгалж байна..." : "Хадгалах"}
+      </button>
+    </form>
+  );
+}

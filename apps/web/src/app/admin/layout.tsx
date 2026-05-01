@@ -1,15 +1,28 @@
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { ReactNode } from "react";
+import { type ReactNode } from "react";
+import { Toaster } from "sonner";
 
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
-import { createClient } from "@/lib/supabase/server";
+import type { Database } from "@/types/database";
 
 type AdminLayoutProps = {
   children: ReactNode;
 };
 
 export default async function AdminLayout({ children }: AdminLayoutProps) {
-  const supabase = await createClient();
+  const cookieStore = await cookies();
+  const supabase = createServerClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll: () => cookieStore.getAll(),
+      },
+    },
+  );
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -18,10 +31,23 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
     redirect("/login");
   }
 
+  const adminEmails = (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  const userEmail = user.email?.toLowerCase() ?? "";
+
+  if (!adminEmails.includes(userEmail)) {
+    redirect("/unauthorized");
+  }
+
   return (
-    <div className="flex min-h-screen bg-zinc-50">
+    <div className="flex h-screen bg-gray-50">
       <AdminSidebar userEmail={user.email ?? ""} />
-      <main className="flex-1 px-8 py-8">{children}</main>
+      <main className="flex-1 overflow-auto">
+        <div className="p-8">{children}</div>
+      </main>
+      <Toaster richColors position="top-right" />
     </div>
   );
 }
