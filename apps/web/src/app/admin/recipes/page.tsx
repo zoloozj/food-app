@@ -1,10 +1,10 @@
 import Link from "next/link";
 
 import { RecipesTable, type RecipeListItem } from "@/components/admin/recipe/RecipesTable";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 
 export default async function RecipesPage() {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { data: recipes } = await supabase
     .from("recipes")
     .select("id, name_mn, meal_type, calories, is_published, created_at")

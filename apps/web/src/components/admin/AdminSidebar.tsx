@@ -6,9 +6,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils/cn";
 
-type AdminSidebarProps = {
+type AdminSidebarProps = Readonly<{
   userEmail: string;
-};
+}>;
 
 type NavItem = {
   href: string;
@@ -20,6 +20,7 @@ type NavItem = {
 const navItems: NavItem[] = [
   { href: "/admin", label: "Dashboard", icon: "📊", exact: true },
   { href: "/admin/recipes", label: "Жорууд", icon: "🍽️" },
+  { href: "/admin/generator", label: "AI Generator", icon: "🤖" },
   { href: "/admin/ingredients", label: "Орцнууд", icon: "🥕" },
   { href: "/admin/users", label: "Хэрэглэгчид", icon: "👥" },
   { href: "/admin/api-test", label: "AI тест", icon: "🧪" },

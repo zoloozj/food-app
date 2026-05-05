@@ -1,0 +1,42 @@
+import { Ionicons } from '@expo/vector-icons'
+import { Tabs } from 'expo-router'
+
+export default function TabsLayout() {
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: '#F97316',
+        tabBarInactiveTintColor: '#9CA3AF',
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Хоол',
+          tabBarIcon: ({ color, size }) => <Ionicons color={color} name="restaurant-outline" size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="meal-plan"
+        options={{
+          title: 'Дэглэм',
+          tabBarIcon: ({ color, size }) => <Ionicons color={color} name="calendar-outline" size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Профайл',
+          tabBarIcon: ({ color, size }) => <Ionicons color={color} name="person-outline" size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="chat"
+        options={{
+          href: null,
+        }}
+      />
+    </Tabs>
+  )
+}

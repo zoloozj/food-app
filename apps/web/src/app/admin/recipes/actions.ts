@@ -2,10 +2,38 @@
 
 import { revalidatePath } from "next/cache";
 
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
+import type { Database } from "@/types/database";
+
+export type RecipeInsert = Database["public"]["Tables"]["recipes"]["Insert"];
+export type RecipeUpdate = Database["public"]["Tables"]["recipes"]["Update"];
+
+async function assertAdmin() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error || !user) {
+    throw new Error("Unauthorized");
+  }
+
+  const adminEmails = (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  const userEmail = user.email?.toLowerCase() ?? "";
+
+  if (!adminEmails.includes(userEmail)) {
+    throw new Error("Forbidden");
+  }
+}
 
 export async function deleteRecipe(id: string) {
-  const supabase = await createClient();
+  await assertAdmin();
+
+  const supabase = createAdminClient();
   const { error } = await supabase.from("recipes").delete().eq("id", id);
 
   if (error) {
@@ -16,7 +44,9 @@ export async function deleteRecipe(id: string) {
 }
 
 export async function togglePublish(id: string, current: boolean) {
-  const supabase = await createClient();
+  await assertAdmin();
+
+  const supabase = createAdminClient();
   const { error } = await supabase.from("recipes").update({ is_published: !current }).eq("id", id);
 
   if (error) {
@@ -24,4 +54,31 @@ export async function togglePublish(id: string, current: boolean) {
   }
 
   revalidatePath("/admin/recipes");
+}
+
+export async function createRecipe(data: RecipeInsert) {
+  await assertAdmin();
+
+  const supabase = createAdminClient();
+  const { error } = await supabase.from("recipes").insert(data);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  revalidatePath("/admin/recipes");
+}
+
+export async function updateRecipe(id: string, data: RecipeUpdate) {
+  await assertAdmin();
+
+  const supabase = createAdminClient();
+  const { error } = await supabase.from("recipes").update(data).eq("id", id);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  revalidatePath("/admin/recipes");
+  revalidatePath(`/admin/recipes/${id}/edit`);
 }

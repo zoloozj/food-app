@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 
 type RateLimitResult = {
   allowed: boolean;
@@ -16,11 +16,11 @@ function getDailyLimit(subscriptionTier?: string | null): number {
 
 function getTodayStart(): string {
   const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
 }
 
 export async function checkRateLimit(userId: string): Promise<RateLimitResult> {
-  const supabase = await createClient();
+  const supabase = await createAdminClient();
 
   const { data: profile } = await supabase
     .from("user_profiles")
@@ -46,7 +46,7 @@ export async function checkRateLimit(userId: string): Promise<RateLimitResult> {
 }
 
 export async function logAiRequest(userId: string, endpoint: string): Promise<void> {
-  const supabase = await createClient();
+  const supabase = await createAdminClient();
 
   await supabase.from("ai_request_logs").insert({
     user_id: userId,

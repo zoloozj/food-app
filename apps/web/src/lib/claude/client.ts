@@ -1,14 +1,14 @@
-import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
 
-export const CLAUDE_MODEL = "claude-sonnet-4-20250514";
+export const CLAUDE_MODEL = "gpt-5.4-mini";
 export const CLAUDE_MAX_TOKENS = 1000;
 
-let claudeClient: Anthropic | null = null;
+let openaiClient: OpenAI | null = null;
 
-export function getClaudeClient(): Anthropic {
-  claudeClient ??= new Anthropic({
-    apiKey: process.env.ANTHROPIC_API_KEY,
+export function getClaudeClient(): OpenAI {
+  openaiClient ??= new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY,
   });
 
-  return claudeClient;
+  return openaiClient;
 }

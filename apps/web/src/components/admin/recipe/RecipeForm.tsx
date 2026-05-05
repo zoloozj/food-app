@@ -7,10 +7,10 @@ import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { RecipeCheckboxGroup, type ConditionOption } from "@/components/admin/recipe/RecipeCheckboxGroup";
+import { createRecipe, updateRecipe, type RecipeInsert } from "@/app/admin/recipes/actions";
 import { Input, Select, Textarea } from "@/components/admin/FormFields";
-import { createClient } from "@/lib/supabase/client";
-import type { Database, Recipe } from "@/types/database";
+import { RecipeCheckboxGroup, type ConditionOption } from "@/components/admin/recipe/RecipeCheckboxGroup";
+import type { Recipe } from "@/types/database";
 
 const schema = z.object({
   name_mn: z.string().min(1, "Нэр оруулна уу"),
@@ -31,7 +31,6 @@ const schema = z.object({
 
 type RecipeFormValues = z.infer<typeof schema>;
 type ArrayField = "suitable_for" | "avoid_if";
-type RecipeInsert = Database["public"]["Tables"]["recipes"]["Insert"];
 
 const conditionOptions: ConditionOption[] = [
   { value: "general", label: "Ерөнхий" },
@@ -63,7 +62,6 @@ function defaults(recipe?: Recipe): RecipeFormValues {
 
 export function RecipeForm({ recipe }: { recipe?: Recipe }) {
   const router = useRouter();
-  const supabase = createClient();
   const [loading, setLoading] = useState(false);
   const form = useForm<RecipeFormValues>({ resolver: zodResolver(schema), defaultValues: defaults(recipe) });
   const { register, control, handleSubmit, setValue, formState } = form;
@@ -85,19 +83,18 @@ export function RecipeForm({ recipe }: { recipe?: Recipe }) {
       image_url: recipe?.image_url ?? null,
       view_count: recipe?.view_count ?? 0,
     };
-    const result = recipe
-      ? await supabase.from("recipes").update(payload).eq("id", recipe.id)
-      : await supabase.from("recipes").insert(payload);
-    setLoading(false);
 
-    if (result.error) {
+    try {
+      if (recipe) await updateRecipe(recipe.id, payload);
+      else await createRecipe(payload);
+      toast.success(recipe ? "Жор шинэчлэгдлээ" : "Жор нэмэгдлээ");
+      router.push("/admin/recipes");
+      router.refresh();
+    } catch {
       toast.error("Жор хадгалахад алдаа гарлаа");
-      return;
+    } finally {
+      setLoading(false);
     }
-
-    toast.success(recipe ? "Жор шинэчлэгдлээ" : "Жор нэмэгдлээ");
-    router.push("/admin/recipes");
-    router.refresh();
   }
 
   return (

@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 
 import { RecipeForm } from "@/components/admin/recipe/RecipeForm";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import type { Recipe } from "@/types/database";
 
 export default async function EditRecipePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { data: recipe } = await supabase.from("recipes").select("*").eq("id", id).single();
 
   if (!recipe) {
