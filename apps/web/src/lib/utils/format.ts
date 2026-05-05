@@ -28,6 +28,33 @@ export function formatMealType(type: "breakfast" | "lunch" | "dinner" | "snack")
   return labels[type];
 }
 
+export function formatRecipeCategory(category: "mongol" | "vegan" | "vegetarian" | "italian" | "asian" | "indian" | "fitness" | "kids" | "world"): string {
+  const labels = {
+    mongol: "Монгол",
+    vegan: "Vegan",
+    vegetarian: "Цагаан хоол",
+    italian: "Итали",
+    asian: "Ази",
+    indian: "Энэтхэг",
+    fitness: "Фитнес",
+    kids: "Хүүхдийн",
+    world: "Дэлхийн",
+  } satisfies Record<typeof category, string>;
+
+  return labels[category];
+}
+
+export function formatDateTime(value: string): string {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})/);
+
+  if (match) {
+    const [, year, month, day, hour, minute] = match;
+    return `${year}.${month}.${day} ${hour}:${minute}`;
+  }
+
+  return value;
+}
+
 export function formatGoal(goal: "lose_weight" | "gain_weight" | "maintain" | "fitness"): string {
   const labels = {
     lose_weight: "Жин хасах",

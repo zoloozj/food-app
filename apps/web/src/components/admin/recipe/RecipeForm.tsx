@@ -10,11 +10,13 @@ import { z } from "zod";
 import { createRecipe, updateRecipe, type RecipeInsert } from "@/app/admin/recipes/actions";
 import { Input, Select, Textarea } from "@/components/admin/FormFields";
 import { RecipeCheckboxGroup, type ConditionOption } from "@/components/admin/recipe/RecipeCheckboxGroup";
+import { formatRecipeCategory } from "@/lib/utils/format";
 import type { Recipe } from "@/types/database";
 
 const schema = z.object({
   name_mn: z.string().min(1, "Нэр оруулна уу"),
   name_en: z.string().optional(),
+  category: z.enum(["mongol", "vegan", "vegetarian", "italian", "asian", "indian", "fitness", "kids", "world"]),
   meal_type: z.enum(["breakfast", "lunch", "dinner", "snack"]),
   calories: z.number().min(0),
   protein_g: z.number().min(0),
@@ -32,6 +34,18 @@ const schema = z.object({
 type RecipeFormValues = z.infer<typeof schema>;
 type ArrayField = "suitable_for" | "avoid_if";
 
+const recipeCategoryOptions: RecipeFormValues["category"][] = [
+  "mongol",
+  "vegan",
+  "vegetarian",
+  "italian",
+  "asian",
+  "indian",
+  "fitness",
+  "kids",
+  "world",
+];
+
 const conditionOptions: ConditionOption[] = [
   { value: "general", label: "Ерөнхий" },
   { value: "diabetes", label: "Чихрийн шижин" },
@@ -45,6 +59,7 @@ function defaults(recipe?: Recipe): RecipeFormValues {
   return {
     name_mn: recipe?.name_mn ?? "",
     name_en: recipe?.name_en ?? "",
+    category: recipe?.category ?? "mongol",
     meal_type: recipe?.meal_type ?? "lunch",
     calories: recipe?.calories ?? 0,
     protein_g: recipe?.protein_g ?? 0,
@@ -103,6 +118,13 @@ export function RecipeForm({ recipe }: { recipe?: Recipe }) {
         <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-5">
           <Input label="Монгол нэр" error={formState.errors.name_mn?.message} {...register("name_mn")} />
           <Input label="Англи нэр" {...register("name_en")} />
+          <Select label="Категори" {...register("category")}>
+            {recipeCategoryOptions.map((category) => (
+              <option key={category} value={category}>
+                {formatRecipeCategory(category)}
+              </option>
+            ))}
+          </Select>
           <Select label="Хоолны төрөл" {...register("meal_type")}>
             <option value="breakfast">Өглөөний хоол</option>
             <option value="lunch">Өдрийн хоол</option>

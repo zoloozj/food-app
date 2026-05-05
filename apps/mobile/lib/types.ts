@@ -35,3 +35,36 @@ export interface MealPlanDay {
 }
 
 export type MealPlan = MealPlanDay[]
+
+// DB-д хадгалагдах дэглэмийн бүтэц
+export type StoredPlannedMeal = {
+  recipe_id: string
+  reason: string
+  name_mn?: string
+}
+
+export type StoredPlanDay = {
+  date: string
+  breakfast: StoredPlannedMeal
+  lunch: StoredPlannedMeal
+  dinner: StoredPlannedMeal
+  total_calories: number
+}
+
+export interface DBMealPlan {
+  id: string
+  user_id: string
+  name_mn: string
+  days: 7 | 30
+  goal: string | null
+  plan: StoredPlanDay[]
+  is_active: boolean
+  starts_at: string
+  expires_at: string
+  generated_at: string
+  generated_by_ai: boolean
+  meals_completed: number
+  total_meals: number
+  created_at: string
+  updated_at: string | null
+}

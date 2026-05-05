@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import type { MealType } from "@/types/database";
+import { CLAUDE_MODEL, getClaudeClient } from "@/lib/claude/client";
+import type { Difficulty, MealType, Recipe } from "@/types/database";
 
 import { createApiSupabaseClient, getAuthenticatedUser } from "../../_supabase";
 
@@ -11,15 +12,11 @@ type SearchRequestBody = {
 };
 
 type OpenAiEmbeddingResponse = {
-  data?: Array<{
-    embedding?: number[];
-  }>;
-  error?: {
-    message?: string;
-  };
+  data?: Array<{ embedding?: number[] }>;
+  error?: { message?: string };
 };
 
-type SearchRecipe = {
+type RpcSearchResult = {
   id: string;
   name_mn: string;
   meal_type: MealType;
@@ -30,19 +27,71 @@ type SearchRecipe = {
 
 type SearchRecipesRpc = (
   fn: "search_recipes_by_embedding",
-  args: {
-    query_embedding: number[];
-    match_count: number;
-    filter_meal_type: string | null;
-  },
-) => Promise<{ data: SearchRecipe[] | null; error: { message: string } | null }>;
+  args: { query_embedding: number[]; match_count: number; filter_meal_type: string | null },
+) => Promise<{ data: RpcSearchResult[] | null; error: { message: string } | null }>;
+
+export type SearchResultRecipe = Pick<
+  Recipe,
+  "id" | "name_mn" | "meal_type" | "calories" | "prep_minutes" | "difficulty" | "image_url" | "description_mn"
+> & {
+  similarity: number;
+  reason?: string;
+};
 
 function isMealType(value: unknown): value is MealType {
   return value === "breakfast" || value === "lunch" || value === "dinner" || value === "snack";
 }
 
-function normalizeLimit(value: unknown): number {
-  return typeof value === "number" && Number.isInteger(value) && value > 0 ? Math.min(value, 20) : 5;
+function normalizeLimit(value: unknown, max: number): number {
+  const n = typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 5;
+  return Math.min(n, max);
+}
+
+async function buildReasons(
+  query: string,
+  recipes: SearchResultRecipe[],
+): Promise<Map<string, string>> {
+  const top = recipes.slice(0, 3);
+  if (top.length === 0) return new Map();
+
+  const reasonMap = new Map<string, string>();
+  try {
+    const openai = getClaudeClient();
+    const list = top.map((r, i) => `${i + 1}. ${r.name_mn} (${r.calories}ккал)`).join("\n");
+    const response = await openai.chat.completions.create({
+      model: CLAUDE_MODEL,
+      max_completion_tokens: 300,
+      messages: [
+        {
+          role: "system",
+          content:
+            'Та хоолны зөвлөх. Хүсэлтэд яагаад энэ жор тохирохыг Монгол хэлээр нэг богино өгүүлбэрээр тайлбарла. JSON массив хэлбэрээр хариул: [{"id":"...","reason":"..."}]',
+        },
+        {
+          role: "user",
+          content: `Хайлт: "${query}"\n\nЖорууд:\n${list}\n\nID-ууд: ${top.map((r) => r.id).join(", ")}`,
+        },
+      ],
+    });
+
+    const text = response.choices[0]?.message?.content ?? "";
+    const start = text.indexOf("[");
+    const end = text.lastIndexOf("]");
+    if (start !== -1 && end > start) {
+      const parsed = JSON.parse(text.slice(start, end + 1)) as Array<{
+        id?: string;
+        reason?: string;
+      }>;
+      for (const item of parsed) {
+        if (typeof item.id === "string" && typeof item.reason === "string") {
+          reasonMap.set(item.id, item.reason);
+        }
+      }
+    }
+  } catch {
+    // reason generation is non-fatal
+  }
+  return reasonMap;
 }
 
 export async function POST(request: NextRequest) {
@@ -54,7 +103,6 @@ export async function POST(request: NextRequest) {
   }
 
   let body: SearchRequestBody;
-
   try {
     body = (await request.json()) as SearchRequestBody;
   } catch {
@@ -62,20 +110,28 @@ export async function POST(request: NextRequest) {
   }
 
   const query = body.query?.trim();
-
   if (!query) {
     return NextResponse.json({ error: "Хайлтын үг оруулна уу" }, { status: 400 });
   }
 
-  const openAiApiKey = process.env.OPENAI_API_KEY;
+  // ── Determine limit by subscription tier ──────────────────────────────────
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("subscription_tier")
+    .eq("id", user.id)
+    .maybeSingle();
 
-  
+  const isPro = profile?.subscription_tier === "pro" || profile?.subscription_tier === "business";
+  const maxResults = isPro ? 10 : 3;
+  const requestedLimit = normalizeLimit(body.limit, maxResults);
+
+  // ── Generate query embedding ───────────────────────────────────────────────
+  const openAiApiKey = process.env.OPENAI_API_KEY;
   if (!openAiApiKey) {
     return NextResponse.json({ error: "OpenAI тохиргоо дутуу байна" }, { status: 500 });
   }
 
   let queryEmbedding: number[] | undefined;
-
   try {
     const embeddingRes = await fetch("https://api.openai.com/v1/embeddings", {
       method: "POST",
@@ -83,15 +139,10 @@ export async function POST(request: NextRequest) {
         Authorization: `Bearer ${openAiApiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model: "text-embedding-3-small",
-        input: query,
-      }),
+      body: JSON.stringify({ model: "text-embedding-3-small", input: query }),
     });
     const embeddingData = (await embeddingRes.json()) as OpenAiEmbeddingResponse;
-
     queryEmbedding = embeddingData.data?.[0]?.embedding;
-
     if (!embeddingRes.ok || !queryEmbedding) {
       return NextResponse.json({ error: "Embedding үүсгэхэд алдаа гарлаа" }, { status: 502 });
     }
@@ -99,26 +150,65 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Embedding үүсгэхэд алдаа гарлаа" }, { status: 502 });
   }
 
-  let recipes: SearchRecipe[] | null;
-  let error: { message: string } | null;
-
+  // ── Vector search ──────────────────────────────────────────────────────────
+  let rpcResults: RpcSearchResult[] | null;
   try {
     const rpc = supabase.rpc as unknown as SearchRecipesRpc;
     const result = await rpc("search_recipes_by_embedding", {
       query_embedding: queryEmbedding,
-      match_count: normalizeLimit(body.limit),
+      match_count: requestedLimit,
       filter_meal_type: isMealType(body.meal_type) ? body.meal_type : null,
     });
-
-    recipes = result.data;
-    error = result.error;
+    if (result.error) throw new Error(result.error.message);
+    rpcResults = result.data;
   } catch {
     return NextResponse.json({ error: "Semantic хайлт хийхэд алдаа гарлаа" }, { status: 500 });
   }
 
-  if (error) {
-    return NextResponse.json({ error: "Semantic хайлт хийхэд алдаа гарлаа" }, { status: 500 });
+  if (!rpcResults || rpcResults.length === 0) {
+    return NextResponse.json({ recipes: [], query, is_limited: false });
   }
 
-  return NextResponse.json({ recipes: recipes ?? [], query });
+  // ── Fetch full recipe fields for the matched IDs ───────────────────────────
+  const ids = rpcResults.map((r) => r.id);
+  const { data: fullRecipes } = await supabase
+    .from("recipes")
+    .select("id, name_mn, meal_type, calories, prep_minutes, difficulty, image_url, description_mn")
+    .in("id", ids);
+
+  type PartialRecipe = Pick<Recipe, "id" | "name_mn" | "meal_type" | "calories" | "prep_minutes" | "difficulty" | "image_url" | "description_mn">;
+  const recipeMap = new Map<string, PartialRecipe>();
+  for (const r of (fullRecipes ?? []) as PartialRecipe[]) {
+    recipeMap.set(r.id, r);
+  }
+
+  // Preserve ranking order from RPC
+  const results: SearchResultRecipe[] = rpcResults
+    .map((rpcRow) => {
+      const full = recipeMap.get(rpcRow.id);
+      return {
+        id: rpcRow.id,
+        name_mn: rpcRow.name_mn,
+        meal_type: rpcRow.meal_type,
+        calories: rpcRow.calories,
+        prep_minutes: full?.prep_minutes ?? 0,
+        difficulty: (full?.difficulty ?? "easy") as Difficulty,
+        image_url: full?.image_url ?? null,
+        description_mn: full?.description_mn ?? null,
+        similarity: rpcRow.similarity,
+      };
+    });
+
+  // ── Add Claude reasons for top 3 ──────────────────────────────────────────
+  const reasonMap = await buildReasons(query, results);
+  for (const recipe of results) {
+    const reason = reasonMap.get(recipe.id);
+    if (reason) recipe.reason = reason;
+  }
+
+  return NextResponse.json({
+    recipes: results,
+    query,
+    is_limited: !isPro,
+  });
 }

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { createAdminClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
-import type { GeneratedRecipe, ImportRecipesRequest } from "@/types/generator";
+import type { GeneratedRecipe, ImportRecipesRequest, RecipeCategory } from "@/types/generator";
 
 import { createApiSupabaseClient, getAuthenticatedUser } from "../../_supabase";
 
@@ -10,6 +10,20 @@ type IngredientCategory = "meat" | "vegetable" | "dairy" | "grain" | "fruit" | "
 type RecipeInsert = Database["public"]["Tables"]["recipes"]["Insert"];
 type IngredientInsert = Database["public"]["Tables"]["ingredients"]["Insert"];
 type RecipeIngredientInsert = Database["public"]["Tables"]["recipe_ingredients"]["Insert"];
+
+function isRecipeCategory(value: unknown): value is RecipeCategory {
+  return (
+    value === "mongol" ||
+    value === "vegan" ||
+    value === "vegetarian" ||
+    value === "italian" ||
+    value === "asian" ||
+    value === "indian" ||
+    value === "fitness" ||
+    value === "kids" ||
+    value === "world"
+  );
+}
 
 const UNIT_TO_CATEGORY: Record<string, IngredientCategory> = {
   мл: "oil",
@@ -86,6 +100,7 @@ export async function POST(request: NextRequest) {
     const recipeInsert: RecipeInsert = {
       name_mn: recipe.name_mn,
       name_en: recipe.name_en || null,
+      category: isRecipeCategory(recipe.category) ? recipe.category : "mongol",
       meal_type: recipe.meal_type,
       calories: Math.max(0, Math.round(recipe.calories)),
       protein_g: Math.max(0, recipe.protein_g),

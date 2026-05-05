@@ -95,6 +95,7 @@ function normalizeRecipe(raw: unknown, category: RecipeCategory): GeneratedRecip
   return {
     name_mn,
     name_en: typeof obj.name_en === "string" ? obj.name_en.trim() : "",
+    category,
     meal_type: isMealType(obj.meal_type) ? obj.meal_type : "lunch",
     calories: toNonNegativeNumber(obj.calories, 300),
     protein_g: toNonNegativeNumber(obj.protein_g, 10),

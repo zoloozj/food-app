@@ -18,6 +18,7 @@ export type GeneratedIngredient = {
 export type GeneratedRecipe = {
   name_mn: string;
   name_en: string;
+  category: RecipeCategory;
   meal_type: "breakfast" | "lunch" | "dinner" | "snack";
   calories: number;
   protein_g: number;

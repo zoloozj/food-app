@@ -38,6 +38,14 @@ $$;
 
 DO $$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'recipe_category') THEN
+    CREATE TYPE recipe_category AS ENUM ('mongol', 'vegan', 'vegetarian', 'italian', 'asian', 'indian', 'fitness', 'kids', 'world');
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'subscription_tier') THEN
     CREATE TYPE subscription_tier AS ENUM ('free', 'pro', 'business');
   END IF;

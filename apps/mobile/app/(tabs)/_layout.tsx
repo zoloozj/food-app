@@ -18,10 +18,24 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="search"
+        options={{
+          title: 'Хайлт',
+          tabBarIcon: ({ color, size }) => <Ionicons color={color} name="search-outline" size={size} />,
+        }}
+      />
+      <Tabs.Screen
         name="meal-plan"
         options={{
           title: 'Дэглэм',
           tabBarIcon: ({ color, size }) => <Ionicons color={color} name="calendar-outline" size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="fridge"
+        options={{
+          title: 'Хөргөгч',
+          tabBarIcon: ({ color, size }) => <Ionicons color={color} name="snow-outline" size={size} />,
         }}
       />
       <Tabs.Screen

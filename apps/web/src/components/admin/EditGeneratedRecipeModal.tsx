@@ -22,7 +22,8 @@ const CONDITION_OPTIONS = [
   { value: "anemia", label: "Цус багадалт" },
 ];
 
-const inputCls = "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500";
+const inputCls =
+  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500";
 
 export function EditGeneratedRecipeModal({ recipe, onSave, onClose }: EditGeneratedRecipeModalProps) {
   const [draft, setDraft] = useState<GeneratedRecipe>({ ...recipe, ingredients: recipe.ingredients.map((i) => ({ ...i })) });

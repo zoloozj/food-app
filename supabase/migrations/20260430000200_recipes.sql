@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS public.recipes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name_mn text NOT NULL,
   name_en text,
+  category recipe_category NOT NULL DEFAULT 'mongol',
   meal_type meal_type NOT NULL,
   calories integer NOT NULL DEFAULT 0,
   protein_g numeric(6,2) NOT NULL DEFAULT 0,
@@ -29,6 +30,7 @@ CREATE TABLE IF NOT EXISTS public.recipes (
 );
 
 CREATE INDEX IF NOT EXISTS recipes_meal_type_idx ON public.recipes (meal_type);
+CREATE INDEX IF NOT EXISTS recipes_category_idx ON public.recipes (category);
 CREATE INDEX IF NOT EXISTS recipes_is_published_idx ON public.recipes (is_published);
 CREATE INDEX IF NOT EXISTS recipes_suitable_for_gin_idx ON public.recipes USING gin (suitable_for);
 CREATE INDEX IF NOT EXISTS recipes_calories_idx ON public.recipes (calories);

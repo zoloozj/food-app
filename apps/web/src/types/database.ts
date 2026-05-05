@@ -1,4 +1,5 @@
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
+export type RecipeCategory = "mongol" | "vegan" | "vegetarian" | "italian" | "asian" | "indian" | "fitness" | "kids" | "world";
 export type Goal = "lose_weight" | "gain_weight" | "maintain" | "fitness";
 export type Difficulty = "easy" | "medium" | "hard";
 export type SubscriptionTier = "free" | "pro" | "business";
@@ -9,6 +10,7 @@ export interface Recipe {
   id: string;
   name_mn: string;
   name_en: string | null;
+  category: RecipeCategory;
   meal_type: MealType;
   calories: number;
   protein_g: number;
@@ -112,6 +114,8 @@ export type Database = {
       user_profiles: Table<UserProfile, Insert<UserProfile>, Update<UserProfile>>;
       meal_logs: Table<MealLog, Insert<MealLog>, Update<MealLog>>;
       ai_request_logs: Table<AiRequestLog, Insert<AiRequestLog>, Update<AiRequestLog>>;
+      meal_plans: Table<MealPlan, Insert<MealPlan>, Update<MealPlan>>;
+      meal_plan_logs: Table<MealPlanLog, Insert<MealPlanLog>, Update<MealPlanLog>>;
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
@@ -156,3 +160,50 @@ export type MealPlanDay = {
   totalCarbsG: number;
   totalFatG: number;
 };
+
+// DB-д хадгалагдах дэглэмийн нэг өдрийн бүтэц
+export type StoredPlannedMeal = {
+  recipe_id: string;
+  reason: string;
+  name_mn?: string;
+};
+
+export type StoredPlanDay = {
+  date: string;
+  breakfast: StoredPlannedMeal;
+  lunch: StoredPlannedMeal;
+  dinner: StoredPlannedMeal;
+  total_calories: number;
+};
+
+export interface MealPlan {
+  id: string;
+  user_id: string;
+  name_mn: string;
+  days: 7 | 30;
+  goal: Goal | null;
+  plan: StoredPlanDay[];
+  is_active: boolean;
+  starts_at: string;
+  expires_at: string;
+  generated_at: string;
+  generated_by_ai: boolean;
+  meals_completed: number;
+  total_meals: number;
+  created_at: string;
+  updated_at: string | null;
+}
+
+export interface MealPlanLog {
+  id: string;
+  meal_plan_id: string;
+  user_id: string;
+  recipe_id: string | null;
+  meal_type: MealType;
+  scheduled_date: string;
+  is_completed: boolean;
+  completed_at: string | null;
+  rating: number | null;
+  notes: string | null;
+  created_at: string;
+}

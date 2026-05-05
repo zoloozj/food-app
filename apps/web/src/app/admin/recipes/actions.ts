@@ -43,11 +43,45 @@ export async function deleteRecipe(id: string) {
   revalidatePath("/admin/recipes");
 }
 
+export async function deleteRecipes(ids: string[]) {
+  await assertAdmin();
+
+  if (ids.length === 0) {
+    return;
+  }
+
+  const supabase = createAdminClient();
+  const { error } = await supabase.from("recipes").delete().in("id", ids);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  revalidatePath("/admin/recipes");
+}
+
 export async function togglePublish(id: string, current: boolean) {
   await assertAdmin();
 
   const supabase = createAdminClient();
   const { error } = await supabase.from("recipes").update({ is_published: !current }).eq("id", id);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  revalidatePath("/admin/recipes");
+}
+
+export async function setRecipesPublished(ids: string[], isPublished: boolean) {
+  await assertAdmin();
+
+  if (ids.length === 0) {
+    return;
+  }
+
+  const supabase = createAdminClient();
+  const { error } = await supabase.from("recipes").update({ is_published: isPublished }).in("id", ids);
 
   if (error) {
     throw new Error(error.message);
