@@ -14,38 +14,58 @@ function AuthGuard() {
   useEffect(() => {
     let mounted = true
 
-    async function syncSession() {
+    async function checkRouting() {
       const {
         data: { session },
       } = await supabase.auth.getSession()
 
-      if (!mounted) {
+      if (!mounted) return
+
+      const inAuth = segments[0] === '(auth)'
+      const inOnboarding = segments[0] === 'onboarding'
+
+      if (!session) {
+        if (!inAuth) router.replace('/(auth)/login')
         return
       }
 
-      const inAuthGroup = segments[0] === '(auth)'
+      const { data: profile } = await supabase
+        .from('user_profiles')
+        .select('onboarded_at')
+        .eq('id', session.user.id)
+        .maybeSingle()
 
-      if (!session && !inAuthGroup) {
-        router.replace('/(auth)/login')
-      }
+      if (!mounted) return
 
-      if (session && inAuthGroup) {
+      if (!profile?.onboarded_at) {
+        if (!inOnboarding) router.replace('/onboarding')
+      } else if (inAuth || inOnboarding) {
         router.replace('/(tabs)')
       }
     }
 
-    void syncSession()
+    void checkRouting()
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      const inAuthGroup = segments[0] === '(auth)'
+    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      const inAuth = segments[0] === '(auth)'
+      const inOnboarding = segments[0] === 'onboarding'
 
-      if (!session && !inAuthGroup) {
-        router.replace('/(auth)/login')
+      if (!session) {
+        if (!inAuth) router.replace('/(auth)/login')
+        return
       }
 
-      if (session && inAuthGroup) {
+      const { data: profile } = await supabase
+        .from('user_profiles')
+        .select('onboarded_at')
+        .eq('id', session.user.id)
+        .maybeSingle()
+
+      if (!profile?.onboarded_at) {
+        if (!inOnboarding) router.replace('/onboarding')
+      } else if (inAuth || inOnboarding) {
         router.replace('/(tabs)')
       }
     })

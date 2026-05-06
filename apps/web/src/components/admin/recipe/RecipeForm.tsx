@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { createRecipe, updateRecipe, type RecipeInsert } from "@/app/admin/recipes/actions";
 import { Input, Select, Textarea } from "@/components/admin/FormFields";
+import { ImageUpload } from "@/components/admin/recipe/ImageUpload";
 import { RecipeCheckboxGroup, type ConditionOption } from "@/components/admin/recipe/RecipeCheckboxGroup";
 import { formatRecipeCategory } from "@/lib/utils/format";
 import type { Recipe } from "@/types/database";
@@ -78,6 +79,7 @@ function defaults(recipe?: Recipe): RecipeFormValues {
 export function RecipeForm({ recipe }: { recipe?: Recipe }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [imageUrl, setImageUrl] = useState<string | null>(recipe?.image_url ?? null);
   const form = useForm<RecipeFormValues>({ resolver: zodResolver(schema), defaultValues: defaults(recipe) });
   const { register, control, handleSubmit, setValue, formState } = form;
   const suitableFor = useWatch({ control, name: "suitable_for" });
@@ -95,7 +97,7 @@ export function RecipeForm({ recipe }: { recipe?: Recipe }) {
       name_en: values.name_en || null,
       description_mn: values.description_mn || null,
       instructions_mn: values.instructions_mn || null,
-      image_url: recipe?.image_url ?? null,
+      image_url: imageUrl,
       view_count: recipe?.view_count ?? 0,
     };
 
@@ -114,6 +116,10 @@ export function RecipeForm({ recipe }: { recipe?: Recipe }) {
 
   return (
     <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
+      <div className="rounded-xl border border-gray-200 bg-white p-5">
+        <p className="mb-2 text-sm font-semibold text-gray-700">Жорын зураг</p>
+        <ImageUpload onChange={setImageUrl} recipeId={recipe?.id} value={imageUrl} />
+      </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-5">
           <Input label="Монгол нэр" error={formState.errors.name_mn?.message} {...register("name_mn")} />

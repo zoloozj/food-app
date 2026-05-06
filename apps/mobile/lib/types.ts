@@ -8,10 +8,33 @@ export interface Recipe {
   carbs_g: number
   fat_g: number
   suitable_for: string[]
+  avoid_if: string[]
   prep_minutes: number
   difficulty: 'easy' | 'medium' | 'hard'
   image_url: string | null
   description_mn: string | null
+  instructions_mn: string | null
+}
+
+export interface RecipeIngredient {
+  id?: string
+  amount: number
+  unit: string
+  ingredient_name: string
+  notes_mn: string | null
+  is_allergen?: boolean
+  store_section?: string | null
+}
+
+export interface RecipeStep {
+  step_number: number
+  instruction_mn: string
+  duration_minutes: number | null
+}
+
+export type RecipeDetail = Recipe & {
+  ingredients: RecipeIngredient[]
+  steps: RecipeStep[]
 }
 
 export interface UserProfile {
@@ -24,6 +47,10 @@ export interface UserProfile {
   allergies: string[]
   activity_level: string | null
   subscription_tier: 'free' | 'pro' | 'business'
+  food_style: string | null
+  skill_level: string | null
+  household_size: number | null
+  onboarded_at: string | null
 }
 
 export interface MealPlanDay {

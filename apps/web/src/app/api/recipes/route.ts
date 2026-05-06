@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
 
   let query = supabase
     .from("recipes")
-    .select("id, name_mn, meal_type, calories, protein_g, carbs_g, fat_g, suitable_for, prep_minutes, difficulty, image_url, description_mn", {
+    .select("id, name_mn, name_en, meal_type, calories, protein_g, carbs_g, fat_g, suitable_for, avoid_if, prep_minutes, difficulty, image_url, description_mn, instructions_mn", {
       count: "exact",
     })
     .eq("is_published", true)

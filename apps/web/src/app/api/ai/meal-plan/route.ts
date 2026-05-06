@@ -208,11 +208,16 @@ export async function POST(request: NextRequest) {
     .from("meal_plans")
     .insert({
       user_id: authUser.id,
+      name_mn: days === 30 ? "30 хоногийн дэглэм" : "7 хоногийн дэглэм",
       days,
       goal: (profile?.goal as MealPlan["goal"]) ?? null,
       plan: allDays as unknown as MealPlan["plan"],
+      is_active: true,
       starts_at: today,
       expires_at: expiresAt,
+      generated_at: new Date().toISOString(),
+      generated_by_ai: true,
+      meals_completed: 0,
       total_meals: totalMeals,
     })
     .select()
@@ -230,6 +235,10 @@ export async function POST(request: NextRequest) {
       recipe_id: day[mealType].recipe_id || null,
       meal_type: mealType as MealType,
       scheduled_date: day.date,
+      is_completed: false,
+      completed_at: null,
+      rating: null,
+      notes: null,
     })),
   );
 

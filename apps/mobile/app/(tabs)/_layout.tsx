@@ -13,8 +13,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Хоол',
-          tabBarIcon: ({ color, size }) => <Ionicons color={color} name="restaurant-outline" size={size} />,
+          title: 'Нүүр',
+          tabBarIcon: ({ color, size }) => <Ionicons color={color} name="home-outline" size={size} />,
         }}
       />
       <Tabs.Screen
@@ -28,6 +28,7 @@ export default function TabsLayout() {
         name="meal-plan"
         options={{
           title: 'Дэглэм',
+          tabBarBadge: 'Pro',
           tabBarIcon: ({ color, size }) => <Ionicons color={color} name="calendar-outline" size={size} />,
         }}
       />
@@ -35,6 +36,7 @@ export default function TabsLayout() {
         name="fridge"
         options={{
           title: 'Хөргөгч',
+          tabBarBadge: 'Pro',
           tabBarIcon: ({ color, size }) => <Ionicons color={color} name="snow-outline" size={size} />,
         }}
       />

@@ -8,6 +8,7 @@ import { createApiSupabaseClient, getAuthenticatedUser } from "../../_supabase";
 type SearchRequestBody = {
   query?: string;
   meal_type?: string;
+  difficulty?: string;
   limit?: number;
 };
 
@@ -30,9 +31,17 @@ type SearchRecipesRpc = (
   args: { query_embedding: number[]; match_count: number; filter_meal_type: string | null },
 ) => Promise<{ data: RpcSearchResult[] | null; error: { message: string } | null }>;
 
-export type SearchResultRecipe = Pick<
+type SearchResultRecipe = Pick<
   Recipe,
-  "id" | "name_mn" | "meal_type" | "calories" | "prep_minutes" | "difficulty" | "image_url" | "description_mn"
+  | "id"
+  | "name_mn"
+  | "meal_type"
+  | "calories"
+  | "suitable_for"
+  | "prep_minutes"
+  | "difficulty"
+  | "image_url"
+  | "description_mn"
 > & {
   similarity: number;
   reason?: string;
@@ -40,6 +49,10 @@ export type SearchResultRecipe = Pick<
 
 function isMealType(value: unknown): value is MealType {
   return value === "breakfast" || value === "lunch" || value === "dinner" || value === "snack";
+}
+
+function isDifficulty(value: unknown): value is Difficulty {
+  return value === "easy" || value === "medium" || value === "hard";
 }
 
 function normalizeLimit(value: unknown, max: number): number {
@@ -173,10 +186,13 @@ export async function POST(request: NextRequest) {
   const ids = rpcResults.map((r) => r.id);
   const { data: fullRecipes } = await supabase
     .from("recipes")
-    .select("id, name_mn, meal_type, calories, prep_minutes, difficulty, image_url, description_mn")
+    .select("id, name_mn, meal_type, calories, suitable_for, prep_minutes, difficulty, image_url, description_mn")
     .in("id", ids);
 
-  type PartialRecipe = Pick<Recipe, "id" | "name_mn" | "meal_type" | "calories" | "prep_minutes" | "difficulty" | "image_url" | "description_mn">;
+  type PartialRecipe = Pick<
+    Recipe,
+    "id" | "name_mn" | "meal_type" | "calories" | "suitable_for" | "prep_minutes" | "difficulty" | "image_url" | "description_mn"
+  >;
   const recipeMap = new Map<string, PartialRecipe>();
   for (const r of (fullRecipes ?? []) as PartialRecipe[]) {
     recipeMap.set(r.id, r);
@@ -191,13 +207,15 @@ export async function POST(request: NextRequest) {
         name_mn: rpcRow.name_mn,
         meal_type: rpcRow.meal_type,
         calories: rpcRow.calories,
+        suitable_for: full?.suitable_for ?? rpcRow.suitable_for,
         prep_minutes: full?.prep_minutes ?? 0,
         difficulty: (full?.difficulty ?? "easy") as Difficulty,
         image_url: full?.image_url ?? null,
         description_mn: full?.description_mn ?? null,
         similarity: rpcRow.similarity,
       };
-    });
+    })
+    .filter((recipe) => (isDifficulty(body.difficulty) ? recipe.difficulty === body.difficulty : true));
 
   // ── Add Claude reasons for top 3 ──────────────────────────────────────────
   const reasonMap = await buildReasons(query, results);

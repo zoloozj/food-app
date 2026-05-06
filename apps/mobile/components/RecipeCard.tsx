@@ -1,51 +1,78 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
+import * as Haptics from 'expo-haptics'
+import { useRef } from 'react'
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native'
 
+import { getHealthLabel } from '../lib/image-utils'
 import type { Recipe } from '../lib/types'
+import { RecipeImage } from './RecipeImage'
 
 type RecipeCardProps = {
   recipe: Recipe
   onPress: () => void
+  fullWidth?: boolean
 }
 
-function difficultyLabel(difficulty: Recipe['difficulty']) {
-  const labels = {
-    easy: 'Хялбар',
-    medium: 'Дунд',
-    hard: 'Хэцүү',
-  } satisfies Record<Recipe['difficulty'], string>
+export function RecipeCard({ recipe, onPress, fullWidth = false }: RecipeCardProps) {
+  const scale = useRef(new Animated.Value(1)).current
+  const chips = recipe.suitable_for.slice(0, 2)
 
-  return labels[difficulty]
-}
+  function animate(toValue: number) {
+    Animated.spring(scale, {
+      toValue,
+      friction: 7,
+      tension: 140,
+      useNativeDriver: true,
+    }).start()
+  }
 
-export function RecipeCard({ recipe, onPress }: RecipeCardProps) {
+  async function handlePress() {
+    await Haptics.selectionAsync()
+    onPress()
+  }
+
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-      {recipe.image_url ? (
-        <Image source={{ uri: recipe.image_url }} style={styles.image} />
-      ) : (
-        <View style={styles.placeholder}>
-          <Text style={styles.placeholderText}>🍲</Text>
+    <Animated.View style={[fullWidth ? styles.fullWidth : styles.fixedWidth, { transform: [{ scale }] }]}>
+      <Pressable
+        onPress={handlePress}
+        onPressIn={() => animate(0.97)}
+        onPressOut={() => animate(1)}
+        style={styles.card}
+      >
+        <RecipeImage imageUrl={recipe.image_url} mealType={recipe.meal_type} height={140} />
+        <View style={styles.content}>
+          <Text numberOfLines={2} style={styles.name}>
+            {recipe.name_mn}
+          </Text>
+          <Text numberOfLines={1} style={styles.metaText}>
+            🕐 {recipe.prep_minutes} мин · 🔥 {recipe.calories} ккал
+          </Text>
+          {chips.length > 0 ? (
+            <View style={styles.chipRow}>
+              {chips.map((chip) => (
+                <View key={chip} style={styles.chip}>
+                  <Text numberOfLines={1} style={styles.chipText}>
+                    {getHealthLabel(chip)}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
-      )}
-      <View style={styles.content}>
-        <Text numberOfLines={2} style={styles.name}>
-          {recipe.name_mn}
-        </Text>
-        <View style={styles.metaRow}>
-          <Text style={styles.calorieBadge}>{recipe.calories} ккал</Text>
-          <Text style={styles.metaText}>{recipe.prep_minutes} мин</Text>
-          <Text style={styles.metaText}>{difficultyLabel(recipe.difficulty)}</Text>
-        </View>
-      </View>
-    </Pressable>
+      </Pressable>
+    </Animated.View>
   )
 }
 
 const styles = StyleSheet.create({
-  card: {
+  fixedWidth: {
     width: 200,
+  },
+  fullWidth: {
+    width: '100%',
+  },
+  card: {
     overflow: 'hidden',
-    borderRadius: 20,
+    borderRadius: 12,
     backgroundColor: '#FFFFFF',
     shadowColor: '#111827',
     shadowOffset: { width: 0, height: 8 },
@@ -53,50 +80,35 @@ const styles = StyleSheet.create({
     shadowRadius: 18,
     elevation: 4,
   },
-  pressed: {
-    opacity: 0.84,
-  },
-  image: {
-    height: 118,
-    width: '100%',
-    backgroundColor: '#F3F4F6',
-  },
-  placeholder: {
-    height: 118,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F3F4F6',
-  },
-  placeholderText: {
-    fontSize: 38,
-  },
   content: {
-    padding: 14,
-  },
-  name: {
-    minHeight: 42,
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#111827',
-  },
-  metaRow: {
-    marginTop: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
+    padding: 12,
     gap: 8,
   },
-  calorieBadge: {
-    overflow: 'hidden',
+  name: {
+    minHeight: 38,
+    fontSize: 15,
+    fontWeight: '800',
+    lineHeight: 19,
+    color: '#111827',
+  },
+  metaText: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  chipRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  chip: {
+    maxWidth: 86,
     borderRadius: 999,
-    backgroundColor: '#FFEDD5',
+    backgroundColor: '#FFF7ED',
     paddingHorizontal: 8,
     paddingVertical: 4,
+  },
+  chipText: {
     fontSize: 11,
     fontWeight: '700',
     color: '#EA580C',
-  },
-  metaText: {
-    fontSize: 11,
-    color: '#6B7280',
   },
 })

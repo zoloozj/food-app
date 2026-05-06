@@ -74,6 +74,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
   await supabase.from("meal_logs").insert({
     user_id: authUser.id,
     recipe_id: body.recipe_id,
+    eaten_at: new Date().toISOString(),
+    portion_size: 1,
     meal_type: body.meal_type,
     rating: body.rating ?? null,
     notes: body.notes ?? null,

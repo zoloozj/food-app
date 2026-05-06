@@ -7,6 +7,7 @@ export type SearchRecipeResult = {
   name_mn: string
   meal_type: 'breakfast' | 'lunch' | 'dinner' | 'snack'
   calories: number
+  suitable_for: string[]
   prep_minutes: number
   difficulty: 'easy' | 'medium' | 'hard'
   image_url: string | null
@@ -25,6 +26,7 @@ type SearchResponse = {
 type SearchParams = {
   query: string
   meal_type?: string
+  difficulty?: string
   limit?: number
 }
 

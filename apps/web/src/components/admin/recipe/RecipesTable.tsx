@@ -11,7 +11,7 @@ import type { Database } from "@/types/database";
 
 export type RecipeListItem = Pick<
   Database["public"]["Tables"]["recipes"]["Row"],
-  "id" | "name_mn" | "category" | "meal_type" | "calories" | "is_published" | "created_at"
+  "id" | "name_mn" | "category" | "meal_type" | "calories" | "is_published" | "created_at" | "image_url"
 >;
 
 type RecipesTableProps = {
@@ -154,6 +154,7 @@ export function RecipesTable({ recipes }: RecipesTableProps) {
                   type="checkbox"
                 />
               </th>
+              <th className="w-16 px-4 py-3">Зураг</th>
               <th className="px-4 py-3">Нэр</th>
               <th className="px-4 py-3">Категори</th>
               <th className="px-4 py-3">Төрөл</th>
@@ -178,6 +179,21 @@ export function RecipesTable({ recipes }: RecipesTableProps) {
                       onChange={() => toggleSelected(recipe.id)}
                       type="checkbox"
                     />
+                  </td>
+                  <td className="px-4 py-3">
+                    {recipe.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        alt={recipe.name_mn}
+                        className="h-15 w-15 rounded-lg object-cover"
+                        loading="lazy"
+                        src={recipe.image_url}
+                      />
+                    ) : (
+                      <div className="flex h-15 w-15 items-center justify-center rounded-lg bg-gray-100 text-2xl">
+                        🍽️
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3 font-medium text-gray-950">{recipe.name_mn}</td>
                   <td className="px-4 py-3 text-gray-600">{formatRecipeCategory(recipe.category)}</td>

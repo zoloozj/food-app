@@ -1,7 +1,9 @@
+import { Ionicons } from '@expo/vector-icons'
+import * as Haptics from 'expo-haptics'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,54 +12,70 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-import SearchResultCard from '../../components/SearchResultCard'
-import UpgradeModal from '../../components/UpgradeModal'
+import { ImageShimmer } from '../../components/ImageShimmer'
+import { RecipeCardLarge } from '../../components/RecipeCardLarge'
 import { useSemanticSearch, type SearchRecipeResult } from '../../hooks/useSemanticSearch'
 import { supabase } from '../../lib/supabase'
 
-const HINT_CHIPS = [
+const EXAMPLE_QUERIES = [
   'Хурдан өглөөний хоол',
-  'Чихрийн шижинд тохирох',
-  'Хүүхдэд зориулсан амттай',
-  'Илчлэг бага хоол',
+  'Хүүхдэд тохирох амттай',
+  'Илчлэг бага оройн хоол',
   'Гоймонтой мах',
-  'Зуны хөнгөн хоол',
-  'Спортын дараах уураг ихтэй',
+  'Чихрийн шижинд тохирох',
+  'Зуны хөнгөн салат',
+  'Уураг ихтэй фитнес хоол',
 ]
 
-type MealFilter = '' | 'breakfast' | 'lunch' | 'dinner' | 'snack'
-type CalorieFilter = '' | '0-300' | '300-500' | '500+'
-const MEAL_LABELS: Record<MealFilter, string> = {
-  '': 'Бүгд',
-  breakfast: 'Өглөө',
-  lunch: 'Өдөр',
-  dinner: 'Орой',
-  snack: 'Зууш',
-}
-
+type MealFilter = 'all' | 'breakfast' | 'lunch' | 'dinner' | 'snack'
+type DifficultyFilter = 'all' | 'easy' | 'medium' | 'hard'
+type CalorieFilter = 'all' | 'lt300' | '300to500' | 'gt500'
 type RecentSearch = { id: string; query: string; created_at: string }
 
-function filterByCalorie(recipes: SearchRecipeResult[], filter: CalorieFilter): SearchRecipeResult[] {
-  if (!filter) return recipes
-  return recipes.filter((r) => {
-    if (filter === '0-300') return r.calories <= 300
-    if (filter === '300-500') return r.calories > 300 && r.calories <= 500
-    return r.calories > 500
+type FilterChip =
+  | { type: 'all'; label: string }
+  | { type: 'meal'; label: string; value: MealFilter }
+  | { type: 'difficulty'; label: string; value: DifficultyFilter }
+  | { type: 'calorie'; label: string; value: CalorieFilter }
+
+const FILTER_CHIPS: FilterChip[] = [
+  { type: 'all', label: 'Бүгд' },
+  { type: 'meal', value: 'breakfast', label: 'Өглөө' },
+  { type: 'meal', value: 'lunch', label: 'Өдөр' },
+  { type: 'meal', value: 'dinner', label: 'Орой' },
+  { type: 'meal', value: 'snack', label: 'Зууш' },
+  { type: 'difficulty', value: 'easy', label: 'Хялбар' },
+  { type: 'difficulty', value: 'medium', label: 'Дунд' },
+  { type: 'difficulty', value: 'hard', label: 'Хэцүү' },
+  { type: 'calorie', value: 'lt300', label: '<300 ккал' },
+  { type: 'calorie', value: '300to500', label: '300-500' },
+  { type: 'calorie', value: 'gt500', label: '500+' },
+]
+
+function filterRecipes(
+  recipes: SearchRecipeResult[],
+  difficulty: DifficultyFilter,
+  calories: CalorieFilter,
+): SearchRecipeResult[] {
+  return recipes.filter((recipe) => {
+    if (difficulty !== 'all' && recipe.difficulty !== difficulty) return false
+    if (calories === 'lt300') return recipe.calories < 300
+    if (calories === '300to500') return recipe.calories >= 300 && recipe.calories <= 500
+    if (calories === 'gt500') return recipe.calories > 500
+    return true
   })
 }
 
-// ── Shimmer placeholder ──────────────────────────────────────────────────────
-function ShimmerCard() {
+function ResultSkeleton() {
   return (
-    <View style={styles.shimmerCard}>
-      <View style={styles.shimmerBadge} />
-      <View style={styles.shimmerBody}>
-        <View style={styles.shimmerThumb} />
-        <View style={styles.shimmerLines}>
-          <View style={[styles.shimmerLine, { width: '70%' }]} />
-          <View style={[styles.shimmerLine, { width: '45%' }]} />
-          <View style={[styles.shimmerLine, { width: '30%' }]} />
-        </View>
+    <View style={styles.skeletonCard}>
+      <View style={styles.skeletonImage}>
+        <ImageShimmer />
+      </View>
+      <View style={styles.skeletonBody}>
+        <View style={[styles.skeletonLine, { width: '74%' }]} />
+        <View style={[styles.skeletonLine, { width: '94%' }]} />
+        <View style={[styles.skeletonLine, { width: '62%' }]} />
       </View>
     </View>
   )
@@ -67,15 +85,70 @@ export default function SearchScreen() {
   const inputRef = useRef<TextInput>(null)
   const [inputText, setInputText] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [mealFilter, setMealFilter] = useState<MealFilter>('')
-  const [calorieFilter, setCalorieFilter] = useState<CalorieFilter>('')
+  const [mealFilter, setMealFilter] = useState<MealFilter>('all')
+  const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all')
+  const [calorieFilter, setCalorieFilter] = useState<CalorieFilter>('all')
   const [recentSearches, setRecentSearches] = useState<RecentSearch[]>([])
-  const [isSlowRequest, setIsSlowRequest] = useState(false)
-  const [showUpgrade, setShowUpgrade] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const {
+    data: searchData,
+    isError,
+    isPending,
+    mutateAsync: searchAsync,
+    reset: resetSearch,
+  } = useSemanticSearch()
 
-  const { mutate: search, data: searchResult, isPending, reset } = useSemanticSearch()
+  const loadRecentSearches = useCallback(async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) return
 
-  // ── Debounce ─────────────────────────────────────────────────────────────────
+    const { data } = await supabase
+      .from('search_history')
+      .select('id, query, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(5)
+
+    if (data) setRecentSearches(data as RecentSearch[])
+  }, [])
+
+  const saveSearchHistory = useCallback(
+    async (query: string, resultCount: number) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) return
+      await supabase.from('search_history').insert({ user_id: user.id, query, result_count: resultCount })
+      await loadRecentSearches()
+    },
+    [loadRecentSearches],
+  )
+
+  const executeSearch = useCallback(
+    async (query: string) => {
+      const cleanQuery = query.trim()
+      if (cleanQuery.length < 2) return
+
+      try {
+        const result = await searchAsync({
+          query: cleanQuery,
+          meal_type: mealFilter === 'all' ? undefined : mealFilter,
+          limit: 10,
+        })
+        await saveSearchHistory(cleanQuery, result.recipes.length)
+      } catch {
+        // mutation state renders the retry block
+      }
+    },
+    [mealFilter, saveSearchHistory, searchAsync],
+  )
+
+  useEffect(() => {
+    void loadRecentSearches()
+  }, [loadRecentSearches])
+
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(inputText.trim()), 500)
     return () => clearTimeout(timer)
@@ -83,159 +156,139 @@ export default function SearchScreen() {
 
   useEffect(() => {
     if (debouncedQuery.length > 1) {
-      doSearch(debouncedQuery)
+      void executeSearch(debouncedQuery)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedQuery, mealFilter])
+  }, [debouncedQuery, executeSearch])
 
-  // ── Slow request indicator (>3s) ────────────────────────────────────────────
-  useEffect(() => {
-    if (!isPending) {
-      setIsSlowRequest(false)
-      return
-    }
-    const timer = setTimeout(() => setIsSlowRequest(true), 3000)
-    return () => clearTimeout(timer)
-  }, [isPending])
-
-  // ── Load recent searches ────────────────────────────────────────────────────
-  const loadRecentSearches = useCallback(async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    if (!user) return
-    const { data } = await supabase
-      .from('search_history')
-      .select('id, query, created_at')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .limit(5)
-    if (data) setRecentSearches(data as RecentSearch[])
-  }, [])
-
-  useEffect(() => {
-    void loadRecentSearches()
-  }, [loadRecentSearches])
-
-  // ── Save search to history ─────────────────────────────────────────────────
-  async function saveSearchHistory(query: string, resultCount: number) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    if (!user) return
-    await supabase.from('search_history').insert({ user_id: user.id, query, result_count: resultCount })
-  }
-
-  // ── Trigger search ──────────────────────────────────────────────────────────
-  function doSearch(query: string) {
-    search(
-      { query, meal_type: mealFilter || undefined, limit: 10 },
-      {
-        onSuccess: (data) => {
-          if (data.recipes.length > 0) {
-            void saveSearchHistory(query, data.recipes.length)
-            void loadRecentSearches()
-          }
-        },
-      },
-    )
-  }
-
-  function handleChipPress(text: string) {
-    setInputText(text)
+  async function chooseQuery(query: string) {
+    await Haptics.selectionAsync()
+    setInputText(query)
+    setDebouncedQuery(query.trim())
     inputRef.current?.focus()
   }
 
-  function handleClear() {
+  async function clearInput() {
+    await Haptics.selectionAsync()
     setInputText('')
     setDebouncedQuery('')
-    reset()
-    setMealFilter('')
-    setCalorieFilter('')
+    setMealFilter('all')
+    setDifficultyFilter('all')
+    setCalorieFilter('all')
+    resetSearch()
+  }
+
+  async function clearHistory() {
+    await Haptics.selectionAsync()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) return
+    await supabase.from('search_history').delete().eq('user_id', user.id)
+    setRecentSearches([])
+  }
+
+  async function applyFilter(chip: FilterChip) {
+    await Haptics.selectionAsync()
+    if (chip.type === 'all') {
+      setMealFilter('all')
+      setDifficultyFilter('all')
+      setCalorieFilter('all')
+      return
+    }
+    if (chip.type === 'meal') setMealFilter(chip.value)
+    if (chip.type === 'difficulty') setDifficultyFilter(chip.value)
+    if (chip.type === 'calorie') setCalorieFilter(chip.value)
+  }
+
+  async function refresh() {
+    setRefreshing(true)
+    await loadRecentSearches()
+    if (debouncedQuery.length > 1) {
+      await executeSearch(debouncedQuery)
+    }
+    setRefreshing(false)
+  }
+
+  function retry() {
+    if (debouncedQuery.length > 1) void executeSearch(debouncedQuery)
   }
 
   const hasQuery = inputText.trim().length > 0
-  const recipes = searchResult?.recipes ?? []
-  const isLimited = searchResult?.is_limited ?? false
-  const filtered = filterByCalorie(recipes, calorieFilter)
-  const visibleRecipes = isLimited ? filtered.slice(0, 3) : filtered
-  const hiddenCount = isLimited ? Math.max(0, filtered.length - 3) : 0
+  const recipes = searchData?.recipes ?? []
+  const filteredRecipes = filterRecipes(recipes, difficultyFilter, calorieFilter)
+  const filtersAreDefault = mealFilter === 'all' && difficultyFilter === 'all' && calorieFilter === 'all'
+
+  function isChipActive(chip: FilterChip): boolean {
+    if (chip.type === 'all') return filtersAreDefault
+    if (chip.type === 'meal') return mealFilter === chip.value
+    if (chip.type === 'difficulty') return difficultyFilter === chip.value
+    return calorieFilter === chip.value
+  }
 
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl onRefresh={refresh} refreshing={refreshing} tintColor="#F97316" />}
         showsVerticalScrollIndicator={false}
+        stickyHeaderIndices={[1]}
       >
-        {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>Ухаалаг хайлт ✨</Text>
+          <Text style={styles.title}>Жор хайх</Text>
           <Text style={styles.subtitle}>Жорын нэр мэдэхгүй ч хүссэнээ олно</Text>
         </View>
 
-        {/* Search input */}
-        <View style={styles.inputRow}>
+        <View style={styles.stickySearch}>
           <View style={styles.inputWrapper}>
-            <Text style={styles.searchIcon}>🔍</Text>
+            <Ionicons color="#9CA3AF" name="search-outline" size={21} />
             <TextInput
               ref={inputRef}
               onChangeText={setInputText}
-              placeholder="Жишээ: хүүхдэд зориулсан амттай хоол"
+              onSubmitEditing={() => {
+                const clean = inputText.trim()
+                setDebouncedQuery(clean)
+              }}
+              placeholder="Юу идэхийг хүсэж байна?"
               placeholderTextColor="#9CA3AF"
               returnKeyType="search"
               style={styles.input}
               value={inputText}
             />
-            {hasQuery && (
-              <Pressable onPress={handleClear} style={styles.clearBtn}>
-                <Text style={styles.clearBtnText}>✕</Text>
+            {hasQuery ? (
+              <Pressable onPress={clearInput} style={styles.clearBtn}>
+                <Ionicons color="#9CA3AF" name="close-circle" size={21} />
               </Pressable>
-            )}
-          </View>
-          {/* Microphone placeholder */}
-          <View style={styles.micBtn}>
-            <Text style={styles.micIcon}>🎤</Text>
+            ) : null}
           </View>
         </View>
 
-        {/* Slow request indicator */}
-        {isPending && isSlowRequest && (
-          <View style={styles.slowRow}>
-            <ActivityIndicator color="#F97316" size="small" />
-            <Text style={styles.slowText}>Удаж байна, хүлээнэ үү...</Text>
-          </View>
-        )}
-
-        {/* Hint chips — visible only when no query */}
-        {!hasQuery && (
+        {!hasQuery ? (
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>Жишээ хайлтууд</Text>
-            <View style={styles.chipRow}>
-              {HINT_CHIPS.map((hint) => (
-                <Pressable
-                  key={hint}
-                  onPress={() => handleChipPress(hint)}
-                  style={({ pressed }) => [styles.hintChip, pressed && styles.pressed]}
-                >
-                  <Text style={styles.hintChipText}>{hint}</Text>
-                </Pressable>
-              ))}
+            <Text style={styles.sectionTitle}>Жишээ хайлт</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={styles.horizontalChips}>
+                {EXAMPLE_QUERIES.map((query) => (
+                  <Pressable key={query} onPress={() => void chooseQuery(query)} style={styles.exampleChip}>
+                    <Text style={styles.exampleChipText}>{query}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </ScrollView>
+          </View>
+        ) : null}
+
+        {!hasQuery && recentSearches.length > 0 ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>Сүүлд хайсан</Text>
+              <Pressable onPress={clearHistory}>
+                <Text style={styles.clearHistoryText}>Бүгдийг цэвэрлэх</Text>
+              </Pressable>
             </View>
-          </View>
-        )}
-
-        {/* Recent searches — visible only when no query */}
-        {!hasQuery && recentSearches.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel}>Сүүлд хайсан</Text>
             <View style={styles.recentList}>
               {recentSearches.map((item) => (
-                <Pressable
-                  key={item.id}
-                  onPress={() => handleChipPress(item.query)}
-                  style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}
-                >
+                <Pressable key={item.id} onPress={() => void chooseQuery(item.query)} style={styles.recentRow}>
                   <Text style={styles.recentIcon}>🕐</Text>
                   <Text numberOfLines={1} style={styles.recentText}>
                     {item.query}
@@ -244,112 +297,68 @@ export default function SearchScreen() {
               ))}
             </View>
           </View>
-        )}
+        ) : null}
 
-        {/* Filter row — visible after search */}
-        {hasQuery && (searchResult ?? isPending) && (
-          <View style={styles.filterSection}>
-            {/* Meal type filter */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
-              {(Object.entries(MEAL_LABELS) as [MealFilter, string][]).map(([value, label]) => (
-                <Pressable
-                  key={value}
-                  onPress={() => setMealFilter(value)}
-                  style={[styles.filterChip, mealFilter === value && styles.filterChipActive]}
-                >
-                  <Text style={[styles.filterChipText, mealFilter === value && styles.filterChipTextActive]}>
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-
-            {/* Calorie filter */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
-              {([['', 'Бүгд'], ['0-300', '0–300 ккал'], ['300-500', '300–500 ккал'], ['500+', '500+ ккал']] as [CalorieFilter, string][]).map(
-                ([value, label]) => (
-                  <Pressable
-                    key={value}
-                    onPress={() => setCalorieFilter(value)}
-                    style={[styles.filterChip, calorieFilter === value && styles.filterChipActive]}
-                  >
-                    <Text style={[styles.filterChipText, calorieFilter === value && styles.filterChipTextActive]}>
-                      {label}
-                    </Text>
-                  </Pressable>
-                ),
-              )}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* Loading shimmer */}
-        {isPending && !isSlowRequest && (
-          <View style={styles.section}>
-            <ShimmerCard />
-            <ShimmerCard />
-            <ShimmerCard />
-          </View>
-        )}
-
-        {/* Results */}
-        {!isPending && searchResult && (
-          <View style={styles.section}>
-            {visibleRecipes.length > 0 ? (
-              <>
-                <Text style={styles.sectionLabel}>
-                  {filtered.length} үр дүн
-                  {isLimited && filtered.length > 3 ? ` (3 харагдаж байна)` : ''}
-                </Text>
-                <View style={styles.resultList}>
-                  {visibleRecipes.map((recipe) => (
-                    <SearchResultCard
-                      key={recipe.id}
-                      onPress={() => {/* navigate to detail */}}
-                      recipe={recipe}
-                    />
-                  ))}
-
-                  {/* Pro upgrade overlay */}
-                  {isLimited && hiddenCount > 0 && (
+        {hasQuery ? (
+          <View style={styles.filtersSection}>
+            {searchData ? (
+              <Text style={styles.resultCount}>{filteredRecipes.length} жор олдлоо</Text>
+            ) : null}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={styles.horizontalChips}>
+                {FILTER_CHIPS.map((chip) => {
+                  const active = isChipActive(chip)
+                  return (
                     <Pressable
-                      onPress={() => setShowUpgrade(true)}
-                      style={styles.upgradeOverlay}
+                      key={`${chip.type}-${chip.label}`}
+                      onPress={() => void applyFilter(chip)}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
                     >
-                      <Text style={styles.upgradeIcon}>🔒</Text>
-                      <Text style={styles.upgradeTitle}>
-                        {hiddenCount} үр дүн нуугдсан байна
-                      </Text>
-                      <Text style={styles.upgradeSubtitle}>
-                        Бүх үр дүн харахын тулд Pro эрх шаардлагатай
-                      </Text>
-                      <View style={styles.upgradeCta}>
-                        <Text style={styles.upgradeCtaText}>Pro болох →</Text>
-                      </View>
+                      <Text style={[styles.filterText, active && styles.filterTextActive]}>{chip.label}</Text>
                     </Pressable>
-                  )}
-                </View>
-              </>
+                  )
+                })}
+              </View>
+            </ScrollView>
+          </View>
+        ) : null}
+
+        {isPending ? (
+          <View style={styles.section}>
+            <ResultSkeleton />
+            <ResultSkeleton />
+            <ResultSkeleton />
+          </View>
+        ) : null}
+
+        {isError ? (
+          <View style={styles.errorBox}>
+            <Text style={styles.errorTitle}>Хайлт хийхэд алдаа гарлаа</Text>
+            <Text style={styles.errorSubtitle}>Интернэт эсвэл серверийн холболтоо шалгаад дахин оролдоно уу.</Text>
+            <Pressable onPress={retry} style={styles.retryBtn}>
+              <Text style={styles.retryText}>Дахин оролдох</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {!isPending && searchData ? (
+          <View style={styles.section}>
+            {filteredRecipes.length > 0 ? (
+              <View style={styles.resultList}>
+                {filteredRecipes.map((recipe) => (
+                  <RecipeCardLarge key={recipe.id} recipe={recipe} />
+                ))}
+              </View>
             ) : (
               <View style={styles.emptyState}>
-                <Text style={styles.emptyIcon}>🔍</Text>
-                <Text style={styles.emptyTitle}>Илэрцгүй...</Text>
-                <Text style={styles.emptySubtitle}>
-                  Өөр үг хэрэглэж үзнэ үү
-                </Text>
-                <View style={styles.emptyHints}>
-                  <Text style={styles.emptyHintLabel}>Санал:</Text>
-                  <Text style={styles.emptyHintText}>• Илүү ерөнхий үгийг ашиглаарай</Text>
-                  <Text style={styles.emptyHintText}>• Монгол хоолны нэрийг туршаарай</Text>
-                  <Text style={styles.emptyHintText}>• Орцын нэрээр хайж үзэарай</Text>
-                </View>
+                <Text style={styles.emptyIcon}>🤔</Text>
+                <Text style={styles.emptyTitle}>Илрэц олдсонгүй</Text>
+                <Text style={styles.emptySubtitle}>Өөр үг хэрэглэж үзнэ үү</Text>
               </View>
             )}
           </View>
-        )}
+        ) : null}
       </ScrollView>
-
-      <UpgradeModal onClose={() => setShowUpgrade(false)} visible={showUpgrade} />
     </SafeAreaView>
   )
 }
@@ -360,16 +369,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF7ED',
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 40,
+    paddingBottom: 42,
   },
-  // ── Header ────────────────────────────────────────────────────────────────────
   header: {
+    paddingHorizontal: 20,
     paddingTop: 18,
     paddingBottom: 16,
   },
   title: {
-    fontSize: 27,
+    fontSize: 28,
     fontWeight: '900',
     color: '#111827',
   },
@@ -378,115 +386,84 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6B7280',
   },
-  // ── Input ─────────────────────────────────────────────────────────────────────
-  inputRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 14,
+  stickySearch: {
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    paddingBottom: 14,
+    backgroundColor: '#FFF7ED',
   },
   inputWrapper: {
-    flex: 1,
+    height: 58,
     flexDirection: 'row',
     alignItems: 'center',
-    height: 52,
+    gap: 10,
     borderRadius: 18,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
-    gap: 8,
+    paddingHorizontal: 16,
     shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  searchIcon: {
-    fontSize: 18,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.07,
+    shadowRadius: 12,
+    elevation: 3,
   },
   input: {
     flex: 1,
-    fontSize: 15,
-    color: '#111827',
     height: '100%',
+    fontSize: 17,
+    color: '#111827',
   },
   clearBtn: {
-    padding: 4,
+    padding: 2,
   },
-  clearBtnText: {
-    fontSize: 14,
-    color: '#9CA3AF',
-    fontWeight: '700',
-  },
-  micBtn: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  micIcon: {
-    fontSize: 22,
-  },
-  // ── Slow indicator ────────────────────────────────────────────────────────────
-  slowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
-    paddingHorizontal: 4,
-  },
-  slowText: {
-    fontSize: 13,
-    color: '#9CA3AF',
-  },
-  // ── Sections ──────────────────────────────────────────────────────────────────
   section: {
-    marginBottom: 20,
+    paddingHorizontal: 20,
+    marginBottom: 22,
     gap: 12,
   },
-  sectionLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#9CA3AF',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  // ── Hint chips ────────────────────────────────────────────────────────────────
-  chipRow: {
+  sectionHeaderRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  hintChip: {
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#111827',
+  },
+  clearHistoryText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#F97316',
+  },
+  horizontalChips: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingRight: 20,
+  },
+  exampleChip: {
     borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#FED7AA',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
   },
-  hintChipText: {
+  exampleChipText: {
     fontSize: 13,
+    fontWeight: '700',
     color: '#374151',
-    fontWeight: '600',
   },
-  // ── Recent searches ───────────────────────────────────────────────────────────
   recentList: {
-    gap: 4,
+    gap: 8,
   },
   recentRow: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     borderRadius: 14,
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 14,
-    paddingVertical: 12,
   },
   recentIcon: {
     fontSize: 16,
@@ -494,122 +471,99 @@ const styles = StyleSheet.create({
   recentText: {
     flex: 1,
     fontSize: 14,
+    fontWeight: '700',
     color: '#374151',
-    fontWeight: '600',
   },
-  // ── Filters ───────────────────────────────────────────────────────────────────
-  filterSection: {
-    gap: 8,
+  filtersSection: {
+    paddingHorizontal: 20,
     marginBottom: 16,
+    gap: 10,
   },
-  filterRow: {
-    flexDirection: 'row',
+  resultCount: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#111827',
   },
   filterChip: {
     borderRadius: 999,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    marginRight: 8,
     borderWidth: 1,
     borderColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
   },
   filterChipActive: {
-    backgroundColor: '#F97316',
     borderColor: '#F97316',
-  },
-  filterChipText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#6B7280',
-  },
-  filterChipTextActive: {
-    color: '#FFFFFF',
-  },
-  // ── Results ───────────────────────────────────────────────────────────────────
-  resultList: {
-    gap: 12,
-  },
-  // ── Upgrade overlay ───────────────────────────────────────────────────────────
-  upgradeOverlay: {
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: '#FED7AA',
-    padding: 24,
-    alignItems: 'center',
-    gap: 6,
-  },
-  upgradeIcon: {
-    fontSize: 36,
-    marginBottom: 4,
-  },
-  upgradeTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: '#111827',
-    textAlign: 'center',
-  },
-  upgradeSubtitle: {
-    fontSize: 13,
-    color: '#6B7280',
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  upgradeCta: {
-    marginTop: 8,
-    borderRadius: 14,
     backgroundColor: '#F97316',
-    paddingHorizontal: 24,
-    paddingVertical: 10,
   },
-  upgradeCtaText: {
-    fontSize: 14,
-    fontWeight: '900',
+  filterText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#6B7280',
+  },
+  filterTextActive: {
     color: '#FFFFFF',
   },
-  // ── Shimmer ───────────────────────────────────────────────────────────────────
-  shimmerCard: {
-    borderRadius: 20,
+  resultList: {
+    gap: 14,
+  },
+  skeletonCard: {
+    overflow: 'hidden',
+    borderRadius: 12,
     backgroundColor: '#FFFFFF',
+  },
+  skeletonImage: {
+    height: 160,
+    overflow: 'hidden',
+    backgroundColor: '#E5E7EB',
+  },
+  skeletonBody: {
     padding: 16,
     gap: 10,
   },
-  shimmerBadge: {
-    alignSelf: 'flex-end',
-    width: 80,
-    height: 22,
-    borderRadius: 999,
-    backgroundColor: '#F3F4F6',
-  },
-  shimmerBody: {
-    flexDirection: 'row',
-    gap: 14,
-  },
-  shimmerThumb: {
-    width: 72,
-    height: 72,
-    borderRadius: 14,
-    backgroundColor: '#F3F4F6',
-  },
-  shimmerLines: {
-    flex: 1,
-    gap: 8,
-    paddingTop: 4,
-  },
-  shimmerLine: {
+  skeletonLine: {
     height: 14,
-    borderRadius: 6,
-    backgroundColor: '#F3F4F6',
+    borderRadius: 7,
+    backgroundColor: '#E5E7EB',
   },
-  // ── Empty ─────────────────────────────────────────────────────────────────────
+  errorBox: {
+    marginHorizontal: 20,
+    marginBottom: 20,
+    borderRadius: 16,
+    backgroundColor: '#FEF2F2',
+    padding: 16,
+    gap: 8,
+  },
+  errorTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#991B1B',
+  },
+  errorSubtitle: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#B91C1C',
+  },
+  retryBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    borderRadius: 12,
+    backgroundColor: '#DC2626',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  retryText: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
   emptyState: {
     alignItems: 'center',
-    paddingVertical: 32,
+    paddingVertical: 38,
     gap: 8,
   },
   emptyIcon: {
-    fontSize: 56,
+    fontSize: 54,
   },
   emptyTitle: {
     fontSize: 20,
@@ -619,24 +573,5 @@ const styles = StyleSheet.create({
   emptySubtitle: {
     fontSize: 14,
     color: '#6B7280',
-  },
-  emptyHints: {
-    marginTop: 12,
-    gap: 6,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-  },
-  emptyHintLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#374151',
-    marginBottom: 4,
-  },
-  emptyHintText: {
-    fontSize: 13,
-    color: '#6B7280',
-  },
-  pressed: {
-    opacity: 0.84,
   },
 })

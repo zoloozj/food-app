@@ -34,10 +34,17 @@ export async function deleteRecipe(id: string) {
   await assertAdmin();
 
   const supabase = createAdminClient();
-  const { error } = await supabase.from("recipes").delete().eq("id", id);
 
-  if (error) {
-    throw new Error(error.message);
+  const { data: recipe } = await supabase.from("recipes").select("image_url").eq("id", id).single();
+
+  const { error } = await supabase.from("recipes").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+
+  if (recipe?.image_url) {
+    const fileName = recipe.image_url.split("/").pop();
+    if (fileName) {
+      await supabase.storage.from("recipe-images").remove([fileName]);
+    }
   }
 
   revalidatePath("/admin/recipes");
@@ -46,15 +53,22 @@ export async function deleteRecipe(id: string) {
 export async function deleteRecipes(ids: string[]) {
   await assertAdmin();
 
-  if (ids.length === 0) {
-    return;
-  }
+  if (ids.length === 0) return;
 
   const supabase = createAdminClient();
-  const { error } = await supabase.from("recipes").delete().in("id", ids);
 
-  if (error) {
-    throw new Error(error.message);
+  const { data: recipesToDelete } = await supabase.from("recipes").select("image_url").in("id", ids);
+
+  const { error } = await supabase.from("recipes").delete().in("id", ids);
+  if (error) throw new Error(error.message);
+
+  if (recipesToDelete) {
+    const fileNames = recipesToDelete
+      .map((r) => r.image_url?.split("/").pop())
+      .filter((name): name is string => Boolean(name));
+    if (fileNames.length > 0) {
+      await supabase.storage.from("recipe-images").remove(fileNames);
+    }
   }
 
   revalidatePath("/admin/recipes");

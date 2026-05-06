@@ -54,7 +54,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Reci
   const supabase = createAdminClient();
   let query = supabase
     .from("recipes")
-    .select("id, name_mn, category, meal_type, calories, is_published, created_at", { count: "exact" });
+    .select("id, name_mn, category, meal_type, calories, is_published, created_at, image_url", { count: "exact" });
 
   if (q) {
     query = query.ilike("name_mn", `%${q}%`);
