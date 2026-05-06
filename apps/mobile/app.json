@@ -5,7 +5,9 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "scheme": "mongolFood",
+    "scheme": "mongolfood",
+    "sdkVersion": "54.0.0",
+    "jsEngine": "hermes",
     "userInterfaceStyle": "light",
     "splash": {
       "backgroundColor": "#F97316"
