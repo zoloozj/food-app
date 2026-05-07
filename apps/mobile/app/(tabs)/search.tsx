@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons'
-import * as Haptics from 'expo-haptics'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Pressable,
   RefreshControl,
@@ -15,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { ImageShimmer } from '../../components/ImageShimmer'
 import { RecipeCardLarge } from '../../components/RecipeCardLarge'
 import { useSemanticSearch, type SearchRecipeResult } from '../../hooks/useSemanticSearch'
+import { hapticSelection } from '../../lib/haptics'
 import { supabase } from '../../lib/supabase'
 
 const EXAMPLE_QUERIES = [
@@ -100,8 +100,9 @@ export default function SearchScreen() {
 
   const loadRecentSearches = useCallback(async () => {
     const {
-      data: { user },
-    } = await supabase.auth.getUser()
+      data: { session },
+    } = await supabase.auth.getSession()
+    const user = session?.user
     if (!user) return
 
     const { data } = await supabase
@@ -117,13 +118,15 @@ export default function SearchScreen() {
   const saveSearchHistory = useCallback(
     async (query: string, resultCount: number) => {
       const {
-        data: { user },
-      } = await supabase.auth.getUser()
+        data: { session },
+      } = await supabase.auth.getSession()
+      const user = session?.user
       if (!user) return
+      const recentSearch = { id: `${Date.now()}`, query, created_at: new Date().toISOString() }
+      setRecentSearches((prev) => [recentSearch, ...prev.filter((item) => item.query !== query)].slice(0, 5))
       await supabase.from('search_history').insert({ user_id: user.id, query, result_count: resultCount })
-      await loadRecentSearches()
     },
-    [loadRecentSearches],
+    [],
   )
 
   const executeSearch = useCallback(
@@ -161,14 +164,14 @@ export default function SearchScreen() {
   }, [debouncedQuery, executeSearch])
 
   async function chooseQuery(query: string) {
-    await Haptics.selectionAsync()
+    hapticSelection()
     setInputText(query)
     setDebouncedQuery(query.trim())
     inputRef.current?.focus()
   }
 
   async function clearInput() {
-    await Haptics.selectionAsync()
+    hapticSelection()
     setInputText('')
     setDebouncedQuery('')
     setMealFilter('all')
@@ -178,17 +181,18 @@ export default function SearchScreen() {
   }
 
   async function clearHistory() {
-    await Haptics.selectionAsync()
+    hapticSelection()
     const {
-      data: { user },
-    } = await supabase.auth.getUser()
+      data: { session },
+    } = await supabase.auth.getSession()
+    const user = session?.user
     if (!user) return
     await supabase.from('search_history').delete().eq('user_id', user.id)
     setRecentSearches([])
   }
 
   async function applyFilter(chip: FilterChip) {
-    await Haptics.selectionAsync()
+    hapticSelection()
     if (chip.type === 'all') {
       setMealFilter('all')
       setDifficultyFilter('all')
@@ -215,7 +219,10 @@ export default function SearchScreen() {
 
   const hasQuery = inputText.trim().length > 0
   const recipes = searchData?.recipes ?? []
-  const filteredRecipes = filterRecipes(recipes, difficultyFilter, calorieFilter)
+  const filteredRecipes = useMemo(
+    () => filterRecipes(recipes, difficultyFilter, calorieFilter),
+    [calorieFilter, difficultyFilter, recipes],
+  )
   const filtersAreDefault = mealFilter === 'all' && difficultyFilter === 'all' && calorieFilter === 'all'
 
   function isChipActive(chip: FilterChip): boolean {

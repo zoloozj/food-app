@@ -60,6 +60,15 @@ function normalizeLimit(value: unknown, max: number): number {
   return Math.min(n, max);
 }
 
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error !== null && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string") return message;
+  }
+  return "Тодорхойгүй алдаа";
+}
+
 async function buildReasons(
   query: string,
   recipes: SearchResultRecipe[],
@@ -166,7 +175,7 @@ export async function POST(request: NextRequest) {
   // ── Vector search ──────────────────────────────────────────────────────────
   let rpcResults: RpcSearchResult[] | null;
   try {
-    const rpc = supabase.rpc as unknown as SearchRecipesRpc;
+    const rpc = supabase.rpc.bind(supabase) as unknown as SearchRecipesRpc;
     const result = await rpc("search_recipes_by_embedding", {
       query_embedding: queryEmbedding,
       match_count: requestedLimit,
@@ -174,8 +183,16 @@ export async function POST(request: NextRequest) {
     });
     if (result.error) throw new Error(result.error.message);
     rpcResults = result.data;
-  } catch {
-    return NextResponse.json({ error: "Semantic хайлт хийхэд алдаа гарлаа" }, { status: 500 });
+  } catch (error) {
+    const details = getErrorMessage(error);
+    console.error("Semantic search RPC failed", { details });
+    return NextResponse.json(
+      {
+        error: "Semantic хайлт хийхэд алдаа гарлаа",
+        ...(process.env.NODE_ENV !== "production" ? { details } : {}),
+      },
+      { status: 500 },
+    );
   }
 
   if (!rpcResults || rpcResults.length === 0) {

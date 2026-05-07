@@ -1,0 +1,34 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+import { createClient } from "@/lib/supabase/server";
+
+export async function GET(req: NextRequest) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Auth" }, { status: 401 });
+
+  const url = new URL(req.url);
+  const raw = url.searchParams.get("recipe_ids") ?? "";
+  const recipeIds = raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (recipeIds.length === 0) {
+    return NextResponse.json({ bookmarked_ids: [] });
+  }
+
+  const { data, error } = await supabase
+    .from("bookmarks")
+    .select("recipe_id")
+    .eq("user_id", user.id)
+    .in("recipe_id", recipeIds);
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  const bookmarked_ids = (data ?? []).map((row) => row.recipe_id as string);
+
+  return NextResponse.json({ bookmarked_ids });
+}

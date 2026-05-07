@@ -25,6 +25,13 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="bookmarks"
+        options={{
+          title: 'Дуртай',
+          tabBarIcon: ({ color, size }) => <Ionicons color={color} name="star-outline" size={size} />,
+        }}
+      />
+      <Tabs.Screen
         name="meal-plan"
         options={{
           title: 'Дэглэм',
@@ -33,18 +40,16 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="fridge"
-        options={{
-          title: 'Хөргөгч',
-          tabBarBadge: 'Pro',
-          tabBarIcon: ({ color, size }) => <Ionicons color={color} name="snow-outline" size={size} />,
-        }}
-      />
-      <Tabs.Screen
         name="profile"
         options={{
           title: 'Профайл',
           tabBarIcon: ({ color, size }) => <Ionicons color={color} name="person-outline" size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="fridge"
+        options={{
+          href: null,
         }}
       />
       <Tabs.Screen

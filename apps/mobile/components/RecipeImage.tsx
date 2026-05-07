@@ -1,5 +1,5 @@
 import { Image } from 'expo-image'
-import { useState, type ReactNode } from 'react'
+import { memo, useEffect, useState, type ReactNode } from 'react'
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 
 import { getRecipePlaceholder } from '../lib/image-utils'
@@ -15,7 +15,7 @@ type RecipeImageProps = {
   children?: ReactNode
 }
 
-export function RecipeImage({
+function RecipeImageComponent({
   imageUrl,
   mealType,
   height,
@@ -33,6 +33,11 @@ export function RecipeImage({
         borderTopRightRadius: borderRadius,
       }
     : { borderRadius }
+
+  useEffect(() => {
+    setHasError(false)
+    setIsLoading(Boolean(imageUrl))
+  }, [imageUrl])
 
   return (
     <View
@@ -67,6 +72,8 @@ export function RecipeImage({
     </View>
   )
 }
+
+export const RecipeImage = memo(RecipeImageComponent)
 
 const styles = StyleSheet.create({
   wrapper: {

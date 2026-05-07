@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons'
-import * as Haptics from 'expo-haptics'
+import { hapticSelection } from '../../lib/haptics'
 import { useQuery } from '@tanstack/react-query'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useMemo, useRef, useState } from 'react'
@@ -19,6 +19,7 @@ import {
   View,
 } from 'react-native'
 
+import { BookmarkButton } from '../../components/BookmarkButton'
 import { ImageShimmer } from '../../components/ImageShimmer'
 import { IngredientRow } from '../../components/IngredientRow'
 import { PortionControl } from '../../components/PortionControl'
@@ -125,8 +126,6 @@ export default function RecipeDetailScreen() {
   const [portion, setPortion] = useState(1)
   const [checkedIngredients, setCheckedIngredients] = useState<Set<string>>(new Set())
   const [timerMinutes, setTimerMinutes] = useState<number | null>(null)
-  const [isBookmarked, setIsBookmarked] = useState(false)
-  const [isLoggingMeal, setIsLoggingMeal] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
   const recipeQuery = useQuery({
@@ -185,40 +184,12 @@ export default function RecipeDetailScreen() {
     })
   }
 
-  async function toggleBookmark() {
-    await Haptics.selectionAsync()
-    setIsBookmarked((prev) => !prev)
-  }
-
   async function shareRecipe() {
     if (!recipe) return
-    await Haptics.selectionAsync()
+    hapticSelection()
     await Share.share({
       message: `${recipe.name_mn}\n${recipe.description_mn ?? ''}`,
     })
-  }
-
-  async function addShoppingList() {
-    await Haptics.selectionAsync()
-    showToast('Дэлгүүрийн жагсаалт Pro эрхээр нээгдэнэ')
-  }
-
-  async function logMeal() {
-    if (!recipe || isLoggingMeal) return
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-    setIsLoggingMeal(true)
-    try {
-      await api.post('/api/meals/log', {
-        recipe_id: recipe.id,
-        meal_type: recipe.meal_type,
-        portion_size: multiplier,
-      })
-      showToast('Идсэн гэж тэмдэглэгдлээ')
-    } catch {
-      showToast('Тэмдэглэхэд алдаа гарлаа')
-    } finally {
-      setIsLoggingMeal(false)
-    }
   }
 
   if (recipeQuery.isLoading) {
@@ -279,9 +250,9 @@ export default function RecipeDetailScreen() {
               <Ionicons color="#FFFFFF" name="arrow-back" size={24} />
             </Pressable>
             <View style={styles.topRightActions}>
-              <Pressable onPress={toggleBookmark} style={styles.iconBtn}>
-                <Ionicons color="#FFFFFF" name={isBookmarked ? 'star' : 'star-outline'} size={23} />
-              </Pressable>
+              <View style={styles.iconBtn}>
+                <BookmarkButton recipeId={recipeId} size="lg" />
+              </View>
               <Pressable onPress={shareRecipe} style={styles.iconBtn}>
                 <Ionicons color="#FFFFFF" name="share-social-outline" size={22} />
               </Pressable>
@@ -367,9 +338,6 @@ export default function RecipeDetailScreen() {
                 )
               })}
             </View>
-            <Pressable onPress={addShoppingList} style={({ pressed }) => [styles.shoppingBtn, pressed && styles.pressed]}>
-              <Text style={styles.shoppingText}>Дэлгүүрийн жагсаалтад нэмэх</Text>
-            </Pressable>
           </View>
 
           <View style={styles.card}>
@@ -414,20 +382,6 @@ export default function RecipeDetailScreen() {
         </View>
       </Animated.ScrollView>
 
-      <View style={styles.bottomBar}>
-        <Pressable
-          disabled={isLoggingMeal}
-          onPress={logMeal}
-          style={({ pressed }) => [styles.eatenBtn, pressed && styles.pressed, isLoggingMeal && styles.disabledBtn]}
-        >
-          {isLoggingMeal ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.eatenText}>✓ Идлээ</Text>
-          )}
-        </Pressable>
-      </View>
-
       {timerMinutes ? <RecipeTimer minutes={timerMinutes} onClose={() => setTimerMinutes(null)} visible /> : null}
     </View>
   )
@@ -444,7 +398,7 @@ const styles = StyleSheet.create({
     padding: 28,
   },
   scrollContent: {
-    paddingBottom: 118,
+    paddingBottom: 32,
   },
   hero: {
     height: HERO_HEIGHT,
@@ -694,18 +648,6 @@ const styles = StyleSheet.create({
   ingredientsList: {
     gap: 2,
   },
-  shoppingBtn: {
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-    backgroundColor: '#FFF7ED',
-  },
-  shoppingText: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: '#EA580C',
-  },
   stepsList: {
     gap: 18,
   },
@@ -758,33 +700,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 14,
     paddingRight: 20,
-  },
-  bottomBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderTopWidth: 1,
-    borderTopColor: '#FED7AA',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
-  },
-  eatenBtn: {
-    height: 54,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 18,
-    backgroundColor: '#F97316',
-  },
-  eatenText: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  disabledBtn: {
-    opacity: 0.7,
   },
   pressed: {
     opacity: 0.84,

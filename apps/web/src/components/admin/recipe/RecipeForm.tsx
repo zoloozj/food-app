@@ -35,6 +35,11 @@ const schema = z.object({
 type RecipeFormValues = z.infer<typeof schema>;
 type ArrayField = "suitable_for" | "avoid_if";
 
+type RecipeFormProps = {
+  recipe?: Recipe;
+  backUrl?: string;
+};
+
 const recipeCategoryOptions: RecipeFormValues["category"][] = [
   "mongol",
   "vegan",
@@ -76,7 +81,7 @@ function defaults(recipe?: Recipe): RecipeFormValues {
   };
 }
 
-export function RecipeForm({ recipe }: { recipe?: Recipe }) {
+export function RecipeForm({ recipe, backUrl = "/admin/recipes" }: RecipeFormProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [imageUrl, setImageUrl] = useState<string | null>(recipe?.image_url ?? null);
@@ -105,7 +110,7 @@ export function RecipeForm({ recipe }: { recipe?: Recipe }) {
       if (recipe) await updateRecipe(recipe.id, payload);
       else await createRecipe(payload);
       toast.success(recipe ? "Жор шинэчлэгдлээ" : "Жор нэмэгдлээ");
-      router.push("/admin/recipes");
+      router.push(backUrl);
       router.refresh();
     } catch {
       toast.error("Жор хадгалахад алдаа гарлаа");
@@ -161,9 +166,19 @@ export function RecipeForm({ recipe }: { recipe?: Recipe }) {
         <input className="h-5 w-5 accent-orange-500" type="checkbox" {...register("is_published")} />
         Нийтлэх
       </label>
-      <button className="rounded-lg bg-orange-500 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:bg-orange-300" disabled={loading} type="submit">
-        {loading ? "Хадгалж байна..." : "Хадгалах"}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button className="rounded-lg bg-orange-500 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:bg-orange-300" disabled={loading} type="submit">
+          {loading ? "Хадгалж байна..." : "Хадгалах"}
+        </button>
+        <button
+          className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-300"
+          disabled={loading}
+          onClick={() => router.push(backUrl)}
+          type="button"
+        >
+          Цуцлах
+        </button>
+      </div>
     </form>
   );
 }

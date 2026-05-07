@@ -1,5 +1,6 @@
-import * as Haptics from 'expo-haptics'
 import { useKeepAwake } from 'expo-keep-awake'
+
+import { hapticSelection } from '../lib/haptics'
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Modal, Pressable, StyleSheet, Text, Vibration, View } from 'react-native'
 
@@ -51,18 +52,18 @@ export function RecipeTimer({ minutes, visible, onClose }: RecipeTimerProps) {
   const progressHeight = `${Math.round(progress * 100)}%` as `${number}%`
 
   async function toggle() {
-    await Haptics.selectionAsync()
+    hapticSelection()
     setIsRunning((prev) => !prev)
   }
 
   async function reset() {
-    await Haptics.selectionAsync()
+    hapticSelection()
     setRemaining(initialSeconds)
     setIsRunning(false)
   }
 
   async function close() {
-    await Haptics.selectionAsync()
+    hapticSelection()
     setIsRunning(false)
     onClose()
   }

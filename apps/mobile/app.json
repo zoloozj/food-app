@@ -7,20 +7,21 @@
     "icon": "./assets/icon.png",
     "scheme": "mongolfood",
     "sdkVersion": "54.0.0",
-    "jsEngine": "hermes",
     "userInterfaceStyle": "light",
     "splash": {
       "backgroundColor": "#F97316"
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.mongolFood.app"
+      "bundleIdentifier": "com.mongolFood.app",
+      "jsEngine": "hermes"
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#F97316"
       },
-      "package": "com.mongolFood.app"
+      "package": "com.mongolFood.app",
+      "jsEngine": "hermes"
     },
     "web": {
       "bundler": "metro"

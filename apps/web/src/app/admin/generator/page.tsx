@@ -3,28 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { CategoryChip } from "@/components/admin/CategoryChip";
 import { EditGeneratedRecipeModal } from "@/components/admin/EditGeneratedRecipeModal";
 import { RecipeReviewCard } from "@/components/admin/RecipeReviewCard";
+import { RECIPE_CATEGORIES } from "@/lib/recipe-categories";
 import { cn } from "@/lib/utils/cn";
-import type { GeneratedRecipe, GenerateRecipesResponse, ImportRecipesResponse, RecipeCategory } from "@/types/generator";
-
-type CategoryOption = {
-  value: RecipeCategory;
-  icon: string;
-  label: string;
-};
-
-const CATEGORIES: CategoryOption[] = [
-  { value: "mongol", icon: "🥩", label: "Монгол" },
-  { value: "vegan", icon: "🥕", label: "Vegan" },
-  { value: "vegetarian", icon: "🥗", label: "Цагаан хоол" },
-  { value: "italian", icon: "🍝", label: "Итали" },
-  { value: "asian", icon: "🍜", label: "Ази" },
-  { value: "indian", icon: "🥘", label: "Энэтхэг" },
-  { value: "fitness", icon: "💪", label: "Фитнес" },
-  { value: "kids", icon: "👶", label: "Хүүхдийн" },
-  { value: "world", icon: "🌍", label: "Дэлхийн" },
-];
+import type { GeneratedRecipe, GenerateRecipesResponse, ImportRecipesResponse } from "@/types/generator";
 
 const MEAL_TYPE_OPTIONS = [
   { value: "breakfast", label: "Өглөөний" },
@@ -36,7 +20,7 @@ const MEAL_TYPE_OPTIONS = [
 type GeneratorState = "idle" | "loading" | "done" | "error";
 
 export default function GeneratorPage() {
-  const [category, setCategory] = useState<RecipeCategory>("mongol");
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [count, setCount] = useState(10);
   const [mealTypes, setMealTypes] = useState<string[]>([]);
   const [state, setState] = useState<GeneratorState>("idle");
@@ -69,6 +53,25 @@ export default function GeneratorPage() {
     };
   }, [state, count]);
 
+  function toggleCategory(catId: string) {
+    setSelectedCategories(prev => {
+      if (prev.includes(catId)) return prev.filter(c => c !== catId);
+      if (prev.length >= 3) {
+        toast.error('Хамгийн их 3 категори сонгох боломжтой');
+        return prev;
+      }
+      // Check incompatible pairs
+      const INCOMPATIBLE: [string, string][] = [['vegan', 'vegetarian']];
+      for (const [a, b] of INCOMPATIBLE) {
+        if ((catId === a && prev.includes(b)) || (catId === b && prev.includes(a))) {
+          toast.warning('Vegan болон Vegetarian зэрэг сонгох шаардлагагүй — Vegan нь Vegetarian-ыг агуулна');
+          return prev;
+        }
+      }
+      return [...prev, catId];
+    });
+  }
+
   function toggleMealType(value: string) {
     setMealTypes((prev) => (prev.includes(value) ? prev.filter((t) => t !== value) : [...prev, value]));
   }
@@ -93,6 +96,13 @@ export default function GeneratorPage() {
     setSelected(new Set());
   }
 
+  function buildPreviewText(): string {
+    if (selectedCategories.length === 0) return '';
+    const labels = selectedCategories.map(id => RECIPE_CATEGORIES.find(c => c.id === id)?.label ?? id);
+    if (selectedCategories.length === 1) return `${labels[0]} жор ${count} ширхэг үүсгэх`;
+    return `${labels.join(' + ')} хослуулсан жор ${count} ширхэг үүсгэх`;
+  }
+
   async function generate() {
     setProgress(0);
     setState("loading");
@@ -101,7 +111,7 @@ export default function GeneratorPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          category,
+          categories: selectedCategories,
           count,
           meal_types: mealTypes.length > 0 ? mealTypes : undefined,
           language: "mn",
@@ -173,9 +183,10 @@ export default function GeneratorPage() {
     setRecipes((prev) => prev.map((r, i) => (i === index ? updated : r)));
   }
 
-  const estimatedCost = (count * 0.01).toFixed(2);
+  const estimatedCost = (count * 0.01 * (1 + 0.2 * Math.max(0, selectedCategories.length - 1))).toFixed(2);
   const selectedCount = selected.size;
   const editingRecipe = editingIndex !== null ? (recipes[editingIndex] ?? null) : null;
+  const previewText = buildPreviewText();
 
   return (
     <div className="space-y-6">
@@ -188,24 +199,53 @@ export default function GeneratorPage() {
         {/* LEFT PANEL */}
         <aside className="space-y-5 rounded-xl border border-gray-200 bg-white p-5">
           <div>
-            <h2 className="text-sm font-semibold text-gray-950">Категори</h2>
+            <h2 className="text-sm font-semibold text-gray-950">Категори сонгох (нэг эсвэл олныг)</h2>
+            <p className="mt-0.5 text-xs text-gray-500">2 категори сонговол хослуулсан жор үүснэ</p>
+
+            {/* Selected category chips */}
+            {selectedCategories.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {selectedCategories.map(catId => {
+                  const cat = RECIPE_CATEGORIES.find(c => c.id === catId);
+                  if (!cat) return null;
+                  return (
+                    <CategoryChip
+                      key={catId}
+                      emoji={cat.emoji}
+                      label={cat.label}
+                      onRemove={() => toggleCategory(catId)}
+                    />
+                  );
+                })}
+              </div>
+            )}          
+
+            {/* Category grid */}
             <div className="mt-3 grid grid-cols-3 gap-2">
-              {CATEGORIES.map((cat) => (
-                <button
-                  className={cn(
-                    "flex flex-col items-center gap-1 rounded-lg border p-2.5 text-xs font-medium transition",
-                    category === cat.value
-                      ? "border-orange-400 bg-orange-50 text-orange-700"
-                      : "border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50",
-                  )}
-                  key={cat.value}
-                  onClick={() => setCategory(cat.value)}
-                  type="button"
-                >
-                  <span className="text-lg">{cat.icon}</span>
-                  {cat.label}
-                </button>
-              ))}
+              {RECIPE_CATEGORIES.map((cat) => {
+                const isSelected = selectedCategories.includes(cat.id);
+                return (
+                  <button
+                    className={cn(
+                      "relative flex flex-col items-center gap-1 rounded-lg border p-2.5 text-xs font-medium transition",
+                      isSelected
+                        ? "border-orange-400 bg-orange-50 text-orange-700"
+                        : "border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50",
+                    )}
+                    key={cat.id}
+                    onClick={() => toggleCategory(cat.id)}
+                    type="button"
+                  >
+                    {isSelected && (
+                      <span className="absolute top-1 right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-orange-400 text-[9px] text-white font-bold">
+                        ✓
+                      </span>
+                    )}
+                    <span className="text-lg">{cat.emoji}</span>
+                    {cat.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -246,13 +286,19 @@ export default function GeneratorPage() {
             </div>
           </div>
 
+          {previewText && (
+            <div className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">
+              {previewText}
+            </div>
+          )}
+
           <div className="rounded-lg bg-orange-50 px-3 py-2 text-xs text-orange-700">
             Тооцоолсон зардал: <span className="font-semibold">~${estimatedCost}</span>
           </div>
 
           <button
             className="w-full rounded-lg bg-orange-500 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-orange-300"
-            disabled={state === "loading" || importing}
+            disabled={state === "loading" || importing || selectedCategories.length === 0}
             onClick={generate}
             type="button"
           >

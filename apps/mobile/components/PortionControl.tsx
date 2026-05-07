@@ -1,5 +1,6 @@
-import * as Haptics from 'expo-haptics'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
+
+import { hapticSelection } from '../lib/haptics'
 
 type PortionControlProps = {
   basePortion: number
@@ -11,8 +12,8 @@ export function PortionControl({ basePortion, current, onChange }: PortionContro
   const min = 1
   const max = 20
 
-  async function update(next: number) {
-    await Haptics.selectionAsync()
+  function update(next: number) {
+    hapticSelection()
     onChange(Math.min(max, Math.max(min, next)))
   }
 
@@ -20,7 +21,7 @@ export function PortionControl({ basePortion, current, onChange }: PortionContro
     <View style={styles.row}>
       <Pressable
         disabled={current <= min}
-        onPress={() => void update(current - 1)}
+        onPress={() => update(current - 1)}
         style={({ pressed }) => [styles.btn, current <= min && styles.btnDisabled, pressed && styles.pressed]}
       >
         <Text style={styles.btnText}>−</Text>
@@ -31,7 +32,7 @@ export function PortionControl({ basePortion, current, onChange }: PortionContro
       </View>
       <Pressable
         disabled={current >= max}
-        onPress={() => void update(current + 1)}
+        onPress={() => update(current + 1)}
         style={({ pressed }) => [styles.btn, current >= max && styles.btnDisabled, pressed && styles.pressed]}
       >
         <Text style={styles.btnText}>+</Text>

@@ -1,5 +1,6 @@
-import * as Haptics from 'expo-haptics'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
+
+import { hapticSelection } from '../lib/haptics'
 
 import { formatAmount } from '../lib/image-utils'
 import type { RecipeIngredient } from '../lib/types'
@@ -12,8 +13,8 @@ type IngredientRowProps = {
 }
 
 export function IngredientRow({ ingredient, multiplier, isChecked, onToggle }: IngredientRowProps) {
-  async function handlePress() {
-    await Haptics.selectionAsync()
+  function handlePress() {
+    hapticSelection()
     onToggle()
   }
 

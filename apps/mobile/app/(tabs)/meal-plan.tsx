@@ -208,6 +208,9 @@ type GenerateResponse = {
   error?: string
 }
 
+const USER_PROFILE_SELECT =
+  'id,age,weight_kg,height_cm,goal,conditions,allergies,activity_level,subscription_tier,food_style,skill_level,household_size,onboarded_at'
+
 function buildUserContext(profile: UserProfile | null) {
   return {
     age: profile?.age ?? 30,
@@ -249,8 +252,9 @@ export default function MealPlanScreen() {
 
   async function loadCompletedLogs(planId: string) {
     const {
-      data: { user },
-    } = await supabase.auth.getUser()
+      data: { session },
+    } = await supabase.auth.getSession()
+    const user = session?.user
     if (!user) return
 
     const { data } = await supabase
@@ -274,13 +278,14 @@ export default function MealPlanScreen() {
 
   async function handleGenerate(days: 7 | 30) {
     const {
-      data: { user },
-    } = await supabase.auth.getUser()
+      data: { session },
+    } = await supabase.auth.getSession()
+    const user = session?.user
     if (!user) throw new Error('Нэвтрэх шаардлагатай')
 
     const { data: profileData } = await supabase
       .from('user_profiles')
-      .select('*')
+      .select(USER_PROFILE_SELECT)
       .eq('id', user.id)
       .single()
 
@@ -299,7 +304,7 @@ export default function MealPlanScreen() {
     }
   }
 
-  async function handleComplete(planId: string, recipeId: string, date: string, mealType: string) {
+  const handleComplete = useCallback(async (planId: string, recipeId: string, date: string, mealType: string) => {
     try {
       await api.post(`/api/meal-plans/${planId}/complete`, {
         recipe_id: recipeId,
@@ -314,7 +319,7 @@ export default function MealPlanScreen() {
     } catch {
       // failure is silent — UI stays unchanged so user can retry
     }
-  }
+  }, [])
 
   // ── Render helpers ────────────────────────────────────────────────────────────
 

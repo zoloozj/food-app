@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
+import { useCallback, useMemo } from 'react'
 import { FlatList, ListRenderItem, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
@@ -8,10 +9,20 @@ import { RecipeCard } from '../../components/RecipeCard'
 import api from '../../lib/api'
 import type { Recipe } from '../../lib/types'
 
+type BookmarkItem = Recipe & {
+  bookmark_id: string
+  bookmarked_at: string
+}
+type BookmarksResponse = { bookmarks: BookmarkItem[] }
+
 type RecipesResponse = {
   data: Recipe[]
   count: number
 }
+
+const RECIPE_CARD_WIDTH = 200
+const RECIPE_CARD_GAP = 14
+const RECIPE_CARD_ITEM_WIDTH = RECIPE_CARD_WIDTH + RECIPE_CARD_GAP
 
 function getCurrentMealType(): Recipe['meal_type'] {
   const hour = new Date().getHours()
@@ -53,7 +64,8 @@ function LoadingCards() {
 
 export default function HomeScreen() {
   const router = useRouter()
-  const mealType = getCurrentMealType()
+  const mealType = useMemo(() => getCurrentMealType(), [])
+  const greeting = useMemo(() => getGreeting(), [])
   const { data, error, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ['recipes', mealType],
     queryFn: async () => {
@@ -62,21 +74,48 @@ export default function HomeScreen() {
     },
   })
   const recipes = data?.data ?? []
-  const renderRecipe: ListRenderItem<Recipe> = ({ item }) => (
-    <RecipeCard onPress={() => router.push(`/recipe/${item.id}`)} recipe={item} />
+  const openRecipe = useCallback((id: string) => {
+    router.push(`/recipe/${id}`)
+  }, [router])
+  const renderRecipe = useCallback<ListRenderItem<Recipe>>(({ item }) => (
+    <RecipeCard onPress={() => openRecipe(item.id)} recipe={item} />
+  ), [openRecipe])
+  const keyExtractor = useCallback((item: Recipe) => item.id, [])
+  const getItemLayout = useCallback(
+    (_: ArrayLike<Recipe> | null | undefined, index: number) => ({
+      length: RECIPE_CARD_ITEM_WIDTH,
+      offset: RECIPE_CARD_ITEM_WIDTH * index,
+      index,
+    }),
+    [],
   )
+  const refresh = useCallback(() => {
+    void refetch()
+  }, [refetch])
+  const openChat = useCallback(() => {
+    router.push('/(tabs)/chat')
+  }, [router])
+
+  const { data: bookmarksData } = useQuery({
+    queryKey: ['bookmarks', null],
+    queryFn: async () => {
+      const { data } = await api.get<BookmarksResponse>('/api/bookmarks?limit=5')
+      return data.bookmarks
+    },
+  })
+  const recentBookmarks = bookmarksData ?? []
 
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl onRefresh={() => void refetch()} refreshing={isRefetching} tintColor="#F97316" />
+          <RefreshControl onRefresh={refresh} refreshing={isRefetching} tintColor="#F97316" />
         }
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <Text style={styles.greeting}>{getGreeting()}</Text>
+          <Text style={styles.greeting}>{greeting}</Text>
           <Text style={styles.subtitle}>Өнөөдөр өөрт тохирох хоолоо сонгоорой</Text>
         </View>
 
@@ -96,15 +135,46 @@ export default function HomeScreen() {
             <FlatList
               contentContainerStyle={styles.listContent}
               data={recipes}
+              getItemLayout={getItemLayout}
               horizontal
-              keyExtractor={(item) => item.id}
+              initialNumToRender={3}
+              keyExtractor={keyExtractor}
+              maxToRenderPerBatch={4}
+              removeClippedSubviews
               renderItem={renderRecipe}
               showsHorizontalScrollIndicator={false}
+              windowSize={5}
             />
           ) : null}
         </View>
 
-        <Pressable onPress={() => router.push('/(tabs)/chat')} style={({ pressed }) => [styles.aiBanner, pressed && styles.bannerPressed]}>
+        {recentBookmarks.length >= 5 ? (
+          <View style={[styles.section, styles.bookmarksSection]}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Таны дуртай жорууд ⭐</Text>
+              <Pressable onPress={() => router.push('/(tabs)/bookmarks')}>
+                <Text style={styles.seeAllText}>Бүгдийг харах →</Text>
+              </Pressable>
+            </View>
+            <FlatList
+              contentContainerStyle={styles.listContent}
+              data={recentBookmarks}
+              getItemLayout={getItemLayout}
+              horizontal
+              initialNumToRender={3}
+              keyExtractor={(item) => item.bookmark_id}
+              maxToRenderPerBatch={4}
+              removeClippedSubviews
+              renderItem={({ item }) => (
+                <RecipeCard onPress={() => openRecipe(item.id)} recipe={item} />
+              )}
+              showsHorizontalScrollIndicator={false}
+              windowSize={5}
+            />
+          </View>
+        ) : null}
+
+        <Pressable onPress={openChat} style={({ pressed }) => [styles.aiBanner, pressed && styles.bannerPressed]}>
           <View style={styles.bannerGlow} />
           <View style={styles.bannerContent}>
             <Text style={styles.bannerEyebrow}>AI-тай ярилцах</Text>
@@ -190,6 +260,20 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '900',
     color: '#FFFFFF',
+  },
+  bookmarksSection: {
+    marginTop: 24,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  seeAllText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#F97316',
   },
   aiBanner: {
     minHeight: 132,

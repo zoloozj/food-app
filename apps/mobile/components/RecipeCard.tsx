@@ -1,18 +1,21 @@
-import * as Haptics from 'expo-haptics'
-import { useRef } from 'react'
+import { memo, useRef } from 'react'
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native'
+
+import { hapticSelection } from '../lib/haptics'
 
 import { getHealthLabel } from '../lib/image-utils'
 import type { Recipe } from '../lib/types'
+import { BookmarkButton } from './BookmarkButton'
 import { RecipeImage } from './RecipeImage'
 
 type RecipeCardProps = {
   recipe: Recipe
   onPress: () => void
   fullWidth?: boolean
+  showBookmark?: boolean
 }
 
-export function RecipeCard({ recipe, onPress, fullWidth = false }: RecipeCardProps) {
+function RecipeCardComponent({ recipe, onPress, fullWidth = false, showBookmark = false }: RecipeCardProps) {
   const scale = useRef(new Animated.Value(1)).current
   const chips = recipe.suitable_for.slice(0, 2)
 
@@ -25,8 +28,8 @@ export function RecipeCard({ recipe, onPress, fullWidth = false }: RecipeCardPro
     }).start()
   }
 
-  async function handlePress() {
-    await Haptics.selectionAsync()
+  function handlePress() {
+    hapticSelection()
     onPress()
   }
 
@@ -38,7 +41,14 @@ export function RecipeCard({ recipe, onPress, fullWidth = false }: RecipeCardPro
         onPressOut={() => animate(1)}
         style={styles.card}
       >
-        <RecipeImage imageUrl={recipe.image_url} mealType={recipe.meal_type} height={140} />
+        <View>
+          <RecipeImage imageUrl={recipe.image_url} mealType={recipe.meal_type} height={140} />
+          {showBookmark ? (
+            <View style={styles.bookmarkOverlay}>
+              <BookmarkButton recipeId={recipe.id} size="sm" />
+            </View>
+          ) : null}
+        </View>
         <View style={styles.content}>
           <Text numberOfLines={2} style={styles.name}>
             {recipe.name_mn}
@@ -62,6 +72,14 @@ export function RecipeCard({ recipe, onPress, fullWidth = false }: RecipeCardPro
     </Animated.View>
   )
 }
+
+export const RecipeCard = memo(
+  RecipeCardComponent,
+  (prev, next) =>
+    prev.recipe === next.recipe &&
+    prev.fullWidth === next.fullWidth &&
+    prev.showBookmark === next.showBookmark,
+)
 
 const styles = StyleSheet.create({
   fixedWidth: {
@@ -110,5 +128,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#EA580C',
+  },
+  bookmarkOverlay: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 })

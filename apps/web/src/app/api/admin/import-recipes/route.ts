@@ -42,6 +42,16 @@ function guessCategory(name: string, unit: string): IngredientCategory {
   return "other";
 }
 
+function getCategoryAvoidIf(categories: string[]): string[] {
+  const avoidMap: Record<string, string[]> = {
+    vegan: ['contains_dairy', 'contains_meat', 'contains_eggs', 'contains_fish'],
+    vegetarian: ['contains_meat', 'contains_fish'],
+  };
+  const result = new Set<string>();
+  categories.forEach(c => { avoidMap[c]?.forEach(v => result.add(v)); });
+  return Array.from(result);
+}
+
 function isAdminEmail(email: string | undefined): boolean {
   if (!email) return false;
   const adminEmails = (process.env.ADMIN_EMAILS ?? "")
@@ -97,6 +107,11 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
+    // Infer categories from suitable_for to merge avoid_if values
+    const inferredCategories = recipe.suitable_for.filter(s => ['vegan', 'vegetarian'].includes(s));
+    const categoryAvoidIf = getCategoryAvoidIf(inferredCategories);
+    const mergedAvoidIf = Array.from(new Set([...recipe.avoid_if, ...categoryAvoidIf]));
+
     const recipeInsert: RecipeInsert = {
       name_mn: recipe.name_mn,
       name_en: recipe.name_en || null,
@@ -107,7 +122,7 @@ export async function POST(request: NextRequest) {
       carbs_g: Math.max(0, recipe.carbs_g),
       fat_g: Math.max(0, recipe.fat_g),
       suitable_for: recipe.suitable_for,
-      avoid_if: recipe.avoid_if,
+      avoid_if: mergedAvoidIf,
       prep_minutes: Math.max(1, recipe.prep_minutes),
       difficulty: recipe.difficulty,
       description_mn: recipe.description_mn || null,

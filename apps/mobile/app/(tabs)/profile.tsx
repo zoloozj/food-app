@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useState } from 'react'
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -77,9 +77,14 @@ function parseNum(v: string): number | null {
   return Number.isFinite(n) && v.trim() ? n : null
 }
 
+const PROFILE_SELECT =
+  'id,age,weight_kg,height_cm,goal,conditions,allergies,activity_level,subscription_tier,food_style,skill_level,household_size,onboarded_at'
+
 export default function ProfileScreen() {
   const router = useRouter()
-  const { clear, setUserProfile } = useAppStore()
+  const clear = useAppStore((s) => s.clear)
+  const cachedProfile = useAppStore((s) => s.userProfile)
+  const setUserProfile = useAppStore((s) => s.setUserProfile)
   const resetOnboarding = useOnboardingStore((s) => s.reset)
 
   const [userId, setUserId] = useState('')
@@ -95,56 +100,79 @@ export default function ProfileScreen() {
   const [householdSize, setHouseholdSize] = useState(1)
   const [conditions, setConditions] = useState<string[]>([])
   const [allergies, setAllergies] = useState<string[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!cachedProfile)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
+  function applyProfile(profile: UserProfile) {
+    setUserProfile(profile)
+    setSubscriptionTier(profile.subscription_tier)
+    setAge(num(profile.age))
+    setWeightKg(num(profile.weight_kg))
+    setHeightCm(num(profile.height_cm))
+    setGoal(profile.goal ?? 'maintain')
+    setActivityLevel(profile.activity_level ?? 'medium')
+    setFoodStyle(profile.food_style ?? 'mixed')
+    setSkillLevel(profile.skill_level ?? '')
+    setHouseholdSize(profile.household_size ?? 1)
+    setConditions(profile.conditions ?? [])
+    setAllergies(profile.allergies ?? [])
+  }
+
   useEffect(() => {
+    let mounted = true
+
     async function loadProfile() {
-      setLoading(true)
+      if (!cachedProfile) setLoading(true)
       setError('')
       try {
         const {
-          data: { user },
-        } = await supabase.auth.getUser()
+          data: { session },
+        } = await supabase.auth.getSession()
+        const user = session?.user
         if (!user) { setError('Нэвтрэх шаардлагатай'); return }
 
         setUserId(user.id)
         setEmail(user.email ?? '')
 
-        const { data } = await supabase.from('user_profiles').select('*').eq('id', user.id).single()
+        if (cachedProfile) {
+          applyProfile(cachedProfile)
+        }
+
+        const { data, error: profileError } = await supabase
+          .from('user_profiles')
+          .select(PROFILE_SELECT)
+          .eq('id', user.id)
+          .maybeSingle()
+
+        if (profileError) throw profileError
+        if (!mounted) return
+
         const profile = data as UserProfile | null
         if (profile) {
-          setUserProfile(profile)
-          setSubscriptionTier(profile.subscription_tier)
-          setAge(num(profile.age))
-          setWeightKg(num(profile.weight_kg))
-          setHeightCm(num(profile.height_cm))
-          setGoal(profile.goal ?? 'maintain')
-          setActivityLevel(profile.activity_level ?? 'medium')
-          setFoodStyle(profile.food_style ?? 'mixed')
-          setSkillLevel(profile.skill_level ?? '')
-          setHouseholdSize(profile.household_size ?? 1)
-          setConditions(profile.conditions ?? [])
-          setAllergies(profile.allergies ?? [])
+          applyProfile(profile)
         }
       } catch {
-        setError('Профайл татахад алдаа гарлаа')
+        if (mounted) setError('Профайл татахад алдаа гарлаа')
       } finally {
-        setLoading(false)
+        if (mounted) setLoading(false)
       }
     }
     void loadProfile()
-  }, [setUserProfile])
 
-  function toggleCondition(v: string) {
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const toggleCondition = useCallback((v: string) => {
     setConditions((c) => (c.includes(v) ? c.filter((x) => x !== v) : [...c, v]))
-  }
+  }, [])
 
-  function toggleAllergy(v: string) {
+  const toggleAllergy = useCallback((v: string) => {
     setAllergies((a) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v]))
-  }
+  }, [])
 
   async function saveProfile() {
     if (!userId) { setError('Нэвтрэх шаардлагатай'); return }
@@ -173,7 +201,10 @@ export default function ProfileScreen() {
   }
 
   async function restartOnboarding() {
-    const { data: { user } } = await supabase.auth.getUser()
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+    const user = session?.user
     if (!user) return
     await supabase.from('user_profiles').update({ onboarded_at: null } as never).eq('id', user.id)
     resetOnboarding()
@@ -316,7 +347,7 @@ export default function ProfileScreen() {
   )
 }
 
-function ProfileInput({
+const ProfileInput = memo(function ProfileInput({
   keyboardType,
   label,
   onChangeText,
@@ -340,9 +371,9 @@ function ProfileInput({
       />
     </View>
   )
-}
+})
 
-function OptionGroup({
+const OptionGroup = memo(function OptionGroup({
   label,
   options,
   value,
@@ -375,9 +406,9 @@ function OptionGroup({
       </View>
     </View>
   )
-}
+})
 
-function CheckboxGroup({
+const CheckboxGroup = memo(function CheckboxGroup({
   label,
   options,
   values,
@@ -410,7 +441,7 @@ function CheckboxGroup({
       </View>
     </View>
   )
-}
+})
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFF7ED' },

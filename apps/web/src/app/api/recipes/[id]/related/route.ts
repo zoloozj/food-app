@@ -83,7 +83,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     return NextResponse.json({ data: [] });
   }
 
-  const rpc = supabase.rpc as unknown as SearchRecipesRpc;
+  const rpc = supabase.rpc.bind(supabase) as unknown as SearchRecipesRpc;
   const { data: matches, error: searchError } = await rpc("search_recipes_by_embedding", {
     query_embedding: embedding,
     match_count: 6,
