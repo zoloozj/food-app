@@ -1,215 +1,68 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Ionicons } from '@expo/vector-icons'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-import CreateMealPlanModal from '../../components/CreateMealPlanModal'
-import api from '../../lib/api'
-import { useAppStore } from '../../lib/store'
-import { supabase } from '../../lib/supabase'
-import type { DBMealPlan, StoredPlanDay, StoredPlannedMeal, UserProfile } from '../../lib/types'
+import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
+import api from '@/lib/api'
+import { useAppStore } from '@/lib/store'
+import { supabase } from '@/lib/supabase'
+import { Theme } from '@/lib/theme'
+import type { UserProfile } from '@/lib/types'
 
-const DAY_NAMES = ['Ням', 'Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба']
-const MEAL_LABELS: Record<'breakfast' | 'lunch' | 'dinner', string> = {
-  breakfast: 'Өглөө',
-  lunch: 'Өдөр',
-  dinner: 'Орой',
-}
-type TabKey = 'today' | 'week' | 'all'
-
-function todayStr(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function dayLabel(dateStr: string): string {
-  const d = new Date(dateStr)
-  const today = todayStr()
-  const tomorrow = new Date()
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  if (dateStr === today) return 'Өнөөдөр'
-  if (dateStr === tomorrow.toISOString().slice(0, 10)) return 'Маргааш'
-  return DAY_NAMES[d.getDay()] ?? dateStr
-}
-
-function daysLeft(expiresAt: string): number {
-  const diff = new Date(expiresAt).getTime() - Date.now()
-  return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)))
-}
-
-type MealCompletionKey = `${string}:${string}` // date:mealType
-
-// ─── Sub-components ─────────────────────────────────────────────────────────────
-
-function ProgressBar({ completed, total }: { completed: number; total: number }) {
-  const pct = total > 0 ? Math.round((completed / total) * 100) : 0
-  return (
-    <View style={styles.progressWrapper}>
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${pct}%` as `${number}%` }]} />
-      </View>
-      <Text style={styles.progressText}>
-        {completed}/{total} хоол ({pct}%)
-      </Text>
-    </View>
-  )
-}
-
-function MealCard({
-  meal,
-  mealType,
-  date,
-  completed,
-  onComplete,
-  planId,
-}: {
-  meal: StoredPlannedMeal
-  mealType: 'breakfast' | 'lunch' | 'dinner'
-  date: string
-  completed: boolean
-  onComplete: (planId: string, recipeId: string, date: string, mealType: string) => Promise<void>
-  planId: string
-}) {
-  const [loading, setLoading] = useState(false)
-
-  async function handleComplete() {
-    setLoading(true)
-    await onComplete(planId, meal.recipe_id, date, mealType)
-    setLoading(false)
-  }
-
-  return (
-    <View style={[styles.mealCard, completed && styles.mealCardDone]}>
-      <View style={styles.mealCardHeader}>
-        <View style={styles.mealTypeBadge}>
-          <Text style={styles.mealTypeText}>{MEAL_LABELS[mealType]}</Text>
-        </View>
-        {completed && <Text style={styles.completedCheck}>✓ Идсэн</Text>}
-      </View>
-      <Text style={styles.mealName}>{meal.name_mn ?? meal.recipe_id}</Text>
-      {meal.reason ? <Text style={styles.mealReason}>{meal.reason}</Text> : null}
-      {!completed && (
-        <Pressable
-          disabled={loading}
-          onPress={handleComplete}
-          style={({ pressed }) => [styles.eatButton, pressed && styles.pressed]}
-        >
-          {loading ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
-          ) : (
-            <Text style={styles.eatButtonText}>Идлээ ✓</Text>
-          )}
-        </Pressable>
-      )}
-    </View>
-  )
-}
-
-function TodayTab({
-  plan,
-  completedKeys,
-  onComplete,
-}: {
-  plan: DBMealPlan
-  completedKeys: Set<MealCompletionKey>
-  onComplete: (planId: string, recipeId: string, date: string, mealType: string) => Promise<void>
-}) {
-  const today = todayStr()
-  const todayPlan = plan.plan.find((d) => d.date === today)
-
-  if (!todayPlan) {
-    return (
-      <View style={styles.emptyState}>
-        <Text style={styles.emptyIcon}>📅</Text>
-        <Text style={styles.emptyTitle}>Өнөөдрийн дэглэм алга</Text>
-        <Text style={styles.emptySubtitle}>Дэглэм эхлэх хүртэл хүлээнэ үү.</Text>
-      </View>
-    )
-  }
-
-  return (
-    <View style={styles.tabContent}>
-      {(['breakfast', 'lunch', 'dinner'] as const).map((mealType) => (
-        <MealCard
-          completed={completedKeys.has(`${today}:${mealType}`)}
-          date={today}
-          key={mealType}
-          meal={todayPlan[mealType]}
-          mealType={mealType}
-          onComplete={onComplete}
-          planId={plan.id}
-        />
-      ))}
-    </View>
-  )
-}
-
-function WeekTab({ plan }: { plan: DBMealPlan }) {
-  const weekDays = plan.plan.slice(0, 7)
-  return (
-    <View style={styles.tabContent}>
-      {weekDays.map((day) => (
-        <View key={day.date} style={styles.weekDayCard}>
-          <Text style={styles.weekDayLabel}>{dayLabel(day.date)}</Text>
-          <View style={styles.weekMeals}>
-            {(['breakfast', 'lunch', 'dinner'] as const).map((mealType) => (
-              <Text key={mealType} numberOfLines={1} style={styles.weekMealText}>
-                {MEAL_LABELS[mealType]}: {day[mealType].name_mn ?? '—'}
-              </Text>
-            ))}
-          </View>
-          <View style={styles.calorieBadge}>
-            <Text style={styles.calorieText}>{day.total_calories} ккал</Text>
-          </View>
-        </View>
-      ))}
-    </View>
-  )
-}
-
-function AllTab({ plan, completedKeys }: { plan: DBMealPlan; completedKeys: Set<MealCompletionKey> }) {
-  return (
-    <View style={styles.tabContent}>
-      {plan.plan.map((day) => {
-        const doneCount = (['breakfast', 'lunch', 'dinner'] as const).filter((m) =>
-          completedKeys.has(`${day.date}:${m}`),
-        ).length
-        const allDone = doneCount === 3
-        return (
-          <View key={day.date} style={[styles.allDayRow, allDone && styles.allDayRowDone]}>
-            <View style={styles.allDayLeft}>
-              <Text style={styles.allDayLabel}>{dayLabel(day.date)}</Text>
-              <Text style={styles.allDayDate}>{day.date}</Text>
-            </View>
-            <View style={styles.allDayStatus}>
-              {allDone ? (
-                <Text style={styles.allDoneText}>✓ Дууссан</Text>
-              ) : (
-                <Text style={styles.allPendingText}>{doneCount}/3</Text>
-              )}
-              <Text style={styles.allCalories}>{day.total_calories} ккал</Text>
-            </View>
-          </View>
-        )
-      })}
-    </View>
-  )
-}
-
-// ─── Main screen ────────────────────────────────────────────────────────────────
-
-type GenerateResponse = {
-  meal_plan?: DBMealPlan
-  error?: string
-}
-
+const DAY_LABELS = ['Ня', 'Да', 'Мя', 'Лх', 'Пү', 'Ба', 'Бя']
+const MEAL_TYPES = ['breakfast', 'lunch', 'dinner'] as const
 const USER_PROFILE_SELECT =
   'id,age,weight_kg,height_cm,goal,conditions,allergies,activity_level,subscription_tier,food_style,skill_level,household_size,onboarded_at'
+
+type MealType = (typeof MEAL_TYPES)[number]
+
+type PlannedMeal = {
+  recipe_id?: string | null
+  name_mn?: string | null
+  calories?: number | null
+  reason?: string | null
+}
+
+type PlanDay = {
+  date: string
+  breakfast?: PlannedMeal | null
+  lunch?: PlannedMeal | null
+  dinner?: PlannedMeal | null
+  total_calories?: number | null
+}
+
+type ActiveMealPlan = {
+  id: string
+  name_mn?: string | null
+  days: number
+  plan?: PlanDay[] | null
+  meals_completed?: number | null
+  total_meals?: number | null
+}
+
+type ActiveMealPlanResponse = {
+  active_plan: ActiveMealPlan | null
+}
+
+type MealPlanDetailResponse = {
+  meal_plan: ActiveMealPlan
+}
+
+type GenerateMealPlanResponse = {
+  meal_plan?: ActiveMealPlan
+  error?: string
+}
 
 function buildUserContext(profile: UserProfile | null) {
   return {
@@ -223,514 +76,407 @@ function buildUserContext(profile: UserProfile | null) {
   }
 }
 
+async function fetchProfile(fallback: UserProfile | null, setUserProfile: (profile: UserProfile) => void) {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+  const user = session?.user
+  if (!user) return fallback
+
+  const { data } = await supabase
+    .from('user_profiles')
+    .select(USER_PROFILE_SELECT)
+    .eq('id', user.id)
+    .single()
+
+  const profile = data as UserProfile | null
+  if (profile) setUserProfile(profile)
+  return profile ?? fallback
+}
+
 export default function MealPlanScreen() {
+  const queryClient = useQueryClient()
   const { userProfile, setUserProfile } = useAppStore()
-  const [activePlan, setActivePlan] = useState<DBMealPlan | null>(null)
-  const [completedKeys, setCompletedKeys] = useState<Set<MealCompletionKey>>(new Set())
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [activeTab, setActiveTab] = useState<TabKey>('today')
-  const [showCreateModal, setShowCreateModal] = useState(false)
+  const [selectedDay, setSelectedDay] = useState(0)
 
-  const loadActivePlan = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const response = await api.get<{ active_plan: DBMealPlan | null }>('/api/meal-plans')
-      const plan = response.data.active_plan
-      setActivePlan(plan)
+  const { data: plan, isLoading } = useQuery({
+    queryKey: ['active-meal-plan'],
+    queryFn: async () => {
+      const res = await api.get<ActiveMealPlanResponse>('/api/meal-plans')
+      const activePlan = res.data.active_plan
+      if (!activePlan) return null
+      if (Array.isArray(activePlan.plan)) return activePlan
 
-      if (plan) {
-        await loadCompletedLogs(plan.id)
-      }
-    } catch {
-      setError('Дэглэм татахад алдаа гарлаа')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+      const detailRes = await api.get<MealPlanDetailResponse>(`/api/meal-plans/${activePlan.id}`)
+      return detailRes.data.meal_plan
+    },
+  })
 
-  async function loadCompletedLogs(planId: string) {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession()
-    const user = session?.user
-    if (!user) return
-
-    const { data } = await supabase
-      .from('meal_plan_logs')
-      .select('scheduled_date, meal_type')
-      .eq('meal_plan_id', planId)
-      .eq('user_id', user.id)
-      .eq('is_completed', true)
-
-    if (data) {
-      const keys = new Set<MealCompletionKey>(
-        data.map((r) => `${r.scheduled_date}:${r.meal_type}` as MealCompletionKey),
-      )
-      setCompletedKeys(keys)
-    }
-  }
-
-  useEffect(() => {
-    void loadActivePlan()
-  }, [loadActivePlan])
-
-  async function handleGenerate(days: 7 | 30) {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession()
-    const user = session?.user
-    if (!user) throw new Error('Нэвтрэх шаардлагатай')
-
-    const { data: profileData } = await supabase
-      .from('user_profiles')
-      .select(USER_PROFILE_SELECT)
-      .eq('id', user.id)
-      .single()
-
-    const profile = profileData as UserProfile | null
-    if (profile) setUserProfile(profile)
-
-    const response = await api.post<GenerateResponse>('/api/ai/meal-plan', {
-      user: buildUserContext(profile ?? userProfile),
-      days,
-    })
-
-    if (response.data.error) throw new Error(response.data.error)
-    if (response.data.meal_plan) {
-      setActivePlan(response.data.meal_plan)
-      await loadCompletedLogs(response.data.meal_plan.id)
-    }
-  }
-
-  const handleComplete = useCallback(async (planId: string, recipeId: string, date: string, mealType: string) => {
-    try {
-      await api.post(`/api/meal-plans/${planId}/complete`, {
-        recipe_id: recipeId,
-        scheduled_date: date,
-        meal_type: mealType,
+  const generateMutation = useMutation({
+    mutationFn: async (days: 7 | 30) => {
+      const profile = await fetchProfile(userProfile, setUserProfile)
+      const res = await api.post<GenerateMealPlanResponse>('/api/ai/meal-plan', {
+        user: buildUserContext(profile),
+        days,
       })
-      const key = `${date}:${mealType}` as MealCompletionKey
-      setCompletedKeys((prev) => new Set([...prev, key]))
-      setActivePlan((prev) =>
-        prev ? { ...prev, meals_completed: Math.min(prev.meals_completed + 1, prev.total_meals) } : prev,
-      )
-    } catch {
-      // failure is silent — UI stays unchanged so user can retry
-    }
-  }, [])
-
-  // ── Render helpers ────────────────────────────────────────────────────────────
-
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.centered}>
-          <ActivityIndicator color="#F97316" size="large" />
-          <Text style={styles.loadingText}>Дэглэм татаж байна...</Text>
-        </View>
-      </SafeAreaView>
-    )
-  }
-
-  if (!activePlan) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyIcon}>🥗</Text>
-          <Text style={styles.emptyTitle}>Дэглэм байхгүй байна</Text>
-          <Text style={styles.emptySubtitle}>
-            Өөрийн зорилго, эрүүл мэнд дээр тулгуурласан хоолны дэглэм үүсгэнэ үү.
-          </Text>
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          <Pressable
-            onPress={() => setShowCreateModal(true)}
-            style={({ pressed }) => [styles.ctaButton, pressed && styles.pressed]}
-          >
-            <Text style={styles.ctaButtonText}>Шинэ дэглэм үүсгэх</Text>
-          </Pressable>
-        </View>
-
-        <CreateMealPlanModal
-          onClose={() => setShowCreateModal(false)}
-          onCreated={() => void loadActivePlan()}
-          onGenerate={handleGenerate}
-          visible={showCreateModal}
-        />
-      </SafeAreaView>
-    )
-  }
-
-  const remaining = daysLeft(activePlan.expires_at)
+      if (res.data.error) throw new Error(res.data.error)
+      return res.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['active-meal-plan'] })
+    },
+  })
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Plan header */}
-        <View style={styles.planHeader}>
-          <View style={styles.planHeaderTop}>
-            <View style={styles.planHeaderText}>
-              <Text style={styles.planName}>{activePlan.name_mn}</Text>
-              <Text style={styles.planMeta}>
-                {activePlan.days} хоног · {remaining} хоног үлдлээ
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => setShowCreateModal(true)}
-              style={({ pressed }) => [styles.newPlanBtn, pressed && styles.pressed]}
+    <SafeAreaView style={{ flex: 1, backgroundColor: Theme.colors.bg }} edges={['top']}>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <View
+          style={{
+            paddingHorizontal: Theme.space.xl,
+            paddingTop: Theme.space.md,
+            paddingBottom: Theme.space.lg,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              marginBottom: 4,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: Theme.font.xxl,
+                fontFamily: Theme.font.familyMedium,
+                color: Theme.colors.text,
+              }}
             >
-              <Text style={styles.newPlanBtnText}>+</Text>
-            </Pressable>
+              Хоолны дэглэм
+            </Text>
+            <Badge label="Pro" variant="accent" />
           </View>
-          <ProgressBar completed={activePlan.meals_completed} total={activePlan.total_meals} />
+          <Text style={{ fontSize: Theme.font.sm, color: Theme.colors.textSecondary }}>
+            Зорилгод чинь тохирсон AI дэглэм
+          </Text>
         </View>
 
-        {/* Tab bar */}
-        <View style={styles.tabBar}>
-          {([
-            { key: 'today', label: 'Өнөөдөр' },
-            { key: 'week', label: 'Долоо хоног' },
-            { key: 'all', label: 'Бүгд' },
-          ] as { key: TabKey; label: string }[]).map(({ key, label }) => (
-            <Pressable
-              key={key}
-              onPress={() => setActiveTab(key)}
-              style={[styles.tabBtn, activeTab === key && styles.tabBtnActive]}
+        {isLoading ? (
+          <View style={{ alignItems: 'center', paddingVertical: 60 }}>
+            <ActivityIndicator color={Theme.colors.primary} />
+          </View>
+        ) : !plan ? (
+          <View style={{ paddingHorizontal: Theme.space.xl }}>
+            <Card
+              style={{
+                padding: Theme.space.xl,
+                alignItems: 'center',
+              }}
             >
-              <Text style={[styles.tabLabel, activeTab === key && styles.tabLabelActive]}>
-                {label}
+              <View
+                style={{
+                  width: 80,
+                  height: 80,
+                  borderRadius: 40,
+                  backgroundColor: Theme.colors.primaryLight,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  marginBottom: Theme.space.lg,
+                }}
+              >
+                <Ionicons name="calendar" size={36} color={Theme.colors.primary} />
+              </View>
+              <Text
+                style={{
+                  fontSize: Theme.font.lg,
+                  fontFamily: Theme.font.familyMedium,
+                  color: Theme.colors.text,
+                  marginBottom: 8,
+                }}
+              >
+                Шинэ дэглэм үүсгэе
               </Text>
-            </Pressable>
-          ))}
-        </View>
+              <Text
+                style={{
+                  fontSize: Theme.font.sm,
+                  color: Theme.colors.textSecondary,
+                  textAlign: 'center',
+                  marginBottom: Theme.space.xl,
+                  lineHeight: 22,
+                }}
+              >
+                AI зорилго, эрүүл мэндийн{'\n'}мэдээлэлд тохируулан гаргана
+              </Text>
 
-        {/* Tab content */}
-        {activeTab === 'today' && (
-          <TodayTab
-            completedKeys={completedKeys}
-            onComplete={handleComplete}
-            plan={activePlan}
+              <View style={{ width: '100%', gap: Theme.space.md }}>
+                <Button
+                  title="7 хоногийн дэглэм"
+                  onPress={() => generateMutation.mutate(7)}
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  loading={generateMutation.isPending}
+                />
+                <Button
+                  title="30 хоногийн дэглэм"
+                  onPress={() => generateMutation.mutate(30)}
+                  variant="secondary"
+                  size="lg"
+                  fullWidth
+                  loading={generateMutation.isPending}
+                />
+              </View>
+            </Card>
+          </View>
+        ) : (
+          <ActivePlanView
+            plan={plan}
+            selectedDay={selectedDay}
+            onDayChange={setSelectedDay}
           />
         )}
-        {activeTab === 'week' && <WeekTab plan={activePlan} />}
-        {activeTab === 'all' && <AllTab completedKeys={completedKeys} plan={activePlan} />}
-      </ScrollView>
 
-      <CreateMealPlanModal
-        onClose={() => setShowCreateModal(false)}
-        onCreated={() => void loadActivePlan()}
-        onGenerate={handleGenerate}
-        visible={showCreateModal}
-      />
+        <View style={{ height: 60 }} />
+      </ScrollView>
     </SafeAreaView>
   )
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFF7ED',
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 40,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 16,
-  },
-  loadingText: {
-    fontSize: 15,
-    color: '#6B7280',
-  },
-  // ── Plan header ──────────────────────────────────────────────────────────────
-  planHeader: {
-    paddingTop: 18,
-    paddingBottom: 16,
-  },
-  planHeaderTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  planHeaderText: {
-    flex: 1,
-    marginRight: 12,
-  },
-  planName: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: '#111827',
-  },
-  planMeta: {
-    marginTop: 4,
-    fontSize: 13,
-    color: '#6B7280',
-  },
-  newPlanBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    backgroundColor: '#F97316',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  newPlanBtnText: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    lineHeight: 26,
-  },
-  // ── Progress ─────────────────────────────────────────────────────────────────
-  progressWrapper: {
-    gap: 6,
-  },
-  progressTrack: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#E5E7EB',
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 4,
-    backgroundColor: '#F97316',
-  },
-  progressText: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    fontWeight: '600',
-  },
-  // ── Tabs ─────────────────────────────────────────────────────────────────────
-  tabBar: {
-    flexDirection: 'row',
-    borderRadius: 16,
-    backgroundColor: '#F3F4F6',
-    padding: 4,
-    marginBottom: 20,
-  },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  tabBtnActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  tabLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#9CA3AF',
-  },
-  tabLabelActive: {
-    color: '#F97316',
-  },
-  // ── Tab content container ────────────────────────────────────────────────────
-  tabContent: {
-    gap: 12,
-  },
-  // ── Today — meal cards ───────────────────────────────────────────────────────
-  mealCard: {
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    padding: 18,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 14,
-    elevation: 3,
-  },
-  mealCardDone: {
-    opacity: 0.75,
-  },
-  mealCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  mealTypeBadge: {
-    borderRadius: 8,
-    backgroundColor: '#FFEDD5',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  mealTypeText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#EA580C',
-  },
-  completedCheck: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#16A34A',
-  },
-  mealName: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  mealReason: {
-    fontSize: 13,
-    color: '#6B7280',
-    lineHeight: 20,
-    marginBottom: 12,
-  },
-  eatButton: {
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: '#F97316',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  eatButtonText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  // ── Week tab ─────────────────────────────────────────────────────────────────
-  weekDayCard: {
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  weekDayLabel: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#111827',
-    marginBottom: 8,
-  },
-  weekMeals: {
-    gap: 4,
-    marginBottom: 10,
-  },
-  weekMealText: {
-    fontSize: 13,
-    color: '#374151',
-  },
-  calorieBadge: {
-    alignSelf: 'flex-start',
-    borderRadius: 999,
-    backgroundColor: '#FFEDD5',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  calorieText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#EA580C',
-  },
-  // ── All tab ──────────────────────────────────────────────────────────────────
-  allDayRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    padding: 14,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
-  },
-  allDayRowDone: {
-    backgroundColor: '#F0FDF4',
-  },
-  allDayLeft: {
-    gap: 2,
-  },
-  allDayLabel: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#111827',
-  },
-  allDayDate: {
-    fontSize: 12,
-    color: '#9CA3AF',
-  },
-  allDayStatus: {
-    alignItems: 'flex-end',
-    gap: 4,
-  },
-  allDoneText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#16A34A',
-  },
-  allPendingText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#9CA3AF',
-  },
-  allCalories: {
-    fontSize: 12,
-    color: '#9CA3AF',
-  },
-  // ── Empty / error states ─────────────────────────────────────────────────────
-  emptyState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 32,
-  },
-  emptyIcon: {
-    fontSize: 72,
-  },
-  emptyTitle: {
-    marginTop: 20,
-    fontSize: 22,
-    fontWeight: '900',
-    color: '#111827',
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    marginTop: 10,
-    marginBottom: 28,
-    textAlign: 'center',
-    fontSize: 15,
-    lineHeight: 22,
-    color: '#6B7280',
-  },
-  errorText: {
-    marginBottom: 16,
-    borderRadius: 14,
-    backgroundColor: '#FEF2F2',
-    padding: 12,
-    color: '#DC2626',
-    fontSize: 13,
-    textAlign: 'center',
-  },
-  ctaButton: {
-    height: 54,
-    borderRadius: 18,
-    backgroundColor: '#F97316',
-    paddingHorizontal: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaButtonText: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  pressed: {
-    opacity: 0.84,
-  },
-})
+function ActivePlanView({
+  plan,
+  selectedDay,
+  onDayChange,
+}: {
+  plan: ActiveMealPlan
+  selectedDay: number
+  onDayChange: (day: number) => void
+}) {
+  const router = useRouter()
+  const days = plan.plan ?? []
+  const currentDay = days[selectedDay]
+  const completed = plan.meals_completed ?? 0
+  const total = plan.total_meals ?? Math.max(days.length * MEAL_TYPES.length, 1)
+  const progress = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0
+
+  return (
+    <View style={{ paddingHorizontal: Theme.space.xl }}>
+      <View
+        style={{
+          backgroundColor: Theme.colors.primary,
+          borderRadius: Theme.radius.lg,
+          padding: Theme.space.lg,
+          marginBottom: Theme.space.lg,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            marginBottom: Theme.space.md,
+          }}
+        >
+          <View>
+            <Text
+              style={{
+                color: 'rgba(255,255,255,0.85)',
+                fontSize: Theme.font.xs,
+                textTransform: 'uppercase',
+              }}
+            >
+              {plan.days} хоногийн дэглэм
+            </Text>
+            <Text
+              style={{
+                color: '#fff',
+                fontSize: Theme.font.xl,
+                fontFamily: Theme.font.familyMedium,
+                marginTop: 2,
+              }}
+            >
+              {completed} / {total} хоол
+            </Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: Theme.font.xs }}>
+              Үлдсэн
+            </Text>
+            <Text
+              style={{
+                color: '#fff',
+                fontSize: Theme.font.xl,
+                fontFamily: Theme.font.familyMedium,
+                marginTop: 2,
+              }}
+            >
+              {Math.max(plan.days - selectedDay, 0)}
+            </Text>
+          </View>
+        </View>
+        <View
+          style={{
+            height: 6,
+            backgroundColor: 'rgba(255,255,255,0.25)',
+            borderRadius: 3,
+          }}
+        >
+          <View
+            style={{
+              height: '100%',
+              width: `${progress}%` as `${number}%`,
+              backgroundColor: '#fff',
+              borderRadius: 3,
+            }}
+          />
+        </View>
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: Theme.space.sm, paddingBottom: Theme.space.md }}
+      >
+        {days.slice(0, 7).map((day, index) => {
+          const date = new Date(day.date)
+          const dayLabel = DAY_LABELS[date.getDay()] ?? `${index + 1}`
+          const isActive = index === selectedDay
+
+          return (
+            <Pressable
+              key={day.date}
+              onPress={() => onDayChange(index)}
+              style={{
+                width: 50,
+                height: 64,
+                borderRadius: Theme.radius.md,
+                backgroundColor: isActive ? Theme.colors.primary : Theme.colors.surface,
+                borderWidth: 0.5,
+                borderColor: isActive ? Theme.colors.primary : Theme.colors.borderLight,
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: Theme.font.xs,
+                  color: isActive ? '#fff' : Theme.colors.textMuted,
+                  marginBottom: 2,
+                }}
+              >
+                {dayLabel}
+              </Text>
+              <Text
+                style={{
+                  fontSize: Theme.font.lg,
+                  fontFamily: Theme.font.familyMedium,
+                  color: isActive ? '#fff' : Theme.colors.text,
+                }}
+              >
+                {index + 1}
+              </Text>
+            </Pressable>
+          )
+        })}
+      </ScrollView>
+
+      {currentDay ? (
+        <View style={{ gap: Theme.space.md }}>
+          {MEAL_TYPES.map((mealType) => {
+            const meal = currentDay[mealType]
+            const labels: Record<MealType, string> = {
+              breakfast: 'Өглөөний хоол',
+              lunch: 'Өдрийн хоол',
+              dinner: 'Оройн хоол',
+            }
+            const icons: Record<MealType, keyof typeof Ionicons.glyphMap> = {
+              breakfast: 'sunny-outline',
+              lunch: 'restaurant-outline',
+              dinner: 'moon-outline',
+            }
+
+            return (
+              <Pressable
+                key={mealType}
+                onPress={() => {
+                  if (meal?.recipe_id) router.push(`/recipe/${meal.recipe_id}`)
+                }}
+                style={({ pressed }) => ({
+                  backgroundColor: Theme.colors.surface,
+                  borderRadius: Theme.radius.lg,
+                  borderWidth: 0.5,
+                  borderColor: Theme.colors.borderLight,
+                  padding: Theme.space.lg,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  opacity: pressed ? 0.95 : 1,
+                })}
+              >
+                <View
+                  style={{
+                    width: 50,
+                    height: 50,
+                    borderRadius: Theme.radius.md,
+                    backgroundColor: Theme.colors.primaryLight,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    marginRight: Theme.space.md,
+                  }}
+                >
+                  <Ionicons name={icons[mealType]} size={24} color={Theme.colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: Theme.font.xs,
+                      color: Theme.colors.textMuted,
+                      textTransform: 'uppercase',
+                      marginBottom: 2,
+                    }}
+                  >
+                    {labels[mealType]}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: Theme.font.base,
+                      fontFamily: Theme.font.familyMedium,
+                      color: Theme.colors.text,
+                    }}
+                  >
+                    {meal?.name_mn ?? 'Жор харах'}
+                  </Text>
+                  {meal?.calories ? (
+                    <Text
+                      style={{
+                        fontSize: Theme.font.xs,
+                        color: Theme.colors.textSecondary,
+                        marginTop: 2,
+                      }}
+                    >
+                      {meal.calories} ккал
+                    </Text>
+                  ) : currentDay.total_calories ? (
+                    <Text
+                      style={{
+                        fontSize: Theme.font.xs,
+                        color: Theme.colors.textSecondary,
+                        marginTop: 2,
+                      }}
+                    >
+                      Өдрийн нийт {currentDay.total_calories} ккал
+                    </Text>
+                  ) : null}
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={Theme.colors.textMuted} />
+              </Pressable>
+            )
+          })}
+        </View>
+      ) : (
+        <Card style={{ alignItems: 'center', paddingVertical: Theme.space.xxl }}>
+          <Text style={{ fontSize: Theme.font.base, color: Theme.colors.textSecondary }}>
+            Энэ өдөр хоол төлөвлөгдөөгүй байна
+          </Text>
+        </Card>
+      )}
+    </View>
+  )
+}
