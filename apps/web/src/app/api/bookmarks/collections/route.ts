@@ -1,12 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createApiSupabaseClient, getAuthenticatedUser } from "../../_supabase";
 
-export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function GET(req: NextRequest) {
+  const supabase = await createApiSupabaseClient(req);
+  const user = await getAuthenticatedUser(req, supabase);
   if (!user) return NextResponse.json({ error: "Auth" }, { status: 401 });
 
   const { data, error } = await supabase

@@ -1,12 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createApiSupabaseClient, getAuthenticatedUser } from "../_supabase";
 
 export async function GET(req: NextRequest) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const supabase = await createApiSupabaseClient(req);
+  const user = await getAuthenticatedUser(req, supabase);
   if (!user) return NextResponse.json({ error: "Auth" }, { status: 401 });
 
   const url = new URL(req.url);
@@ -31,10 +29,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const supabase = await createApiSupabaseClient(req);
+  const user = await getAuthenticatedUser(req, supabase);
   if (!user) return NextResponse.json({ error: "Auth" }, { status: 401 });
 
   const body = (await req.json()) as {
@@ -63,10 +59,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const supabase = await createApiSupabaseClient(req);
+  const user = await getAuthenticatedUser(req, supabase);
   if (!user) return NextResponse.json({ error: "Auth" }, { status: 401 });
 
   const url = new URL(req.url);

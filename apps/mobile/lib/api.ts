@@ -88,8 +88,20 @@ api.interceptors.response.use(
   (res) => res,
   async (error: AxiosError) => {
     if (error.response?.status === 401) {
-      cachedAccessToken = null
-      await supabase.auth.signOut()
+      const { data } = await supabase.auth.refreshSession()
+      if (data.session) {
+        cachedAccessToken = data.session.access_token
+        const config = error.config as RetryableRequestConfig | undefined
+        if (config) {
+          config.headers = config.headers ?? {}
+          config.headers.Authorization = `Bearer ${data.session.access_token}`
+          config._retryCount = (config._retryCount ?? 0) + 1
+          if (config._retryCount <= 1) return api(config)
+        }
+      } else {
+        cachedAccessToken = null
+        await supabase.auth.signOut()
+      }
     }
 
     const config = error.config as RetryableRequestConfig | undefined
