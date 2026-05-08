@@ -1,36 +1,43 @@
+import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 
-import { OnboardingProgress } from '../../components/OnboardingProgress'
-import { useOnboardingStore } from '../../lib/onboarding-store'
+import { OnboardingLayout } from '@/components/onboarding/OnboardingLayout'
+import { Theme } from '@/lib/theme'
+import { useOnboardingStore } from '@/lib/onboarding-store'
 
-type Goal = 'lose_weight' | 'gain_weight' | 'maintain' | 'general'
+type Goal = 'lose_weight' | 'gain_weight' | 'maintain' | 'fitness' | 'general'
 
-const GOALS: { value: Goal; emoji: string; label: string; features: string[] }[] = [
+const GOALS: { value: Goal; emoji: string; title: string; features: string[] }[] = [
   {
     value: 'lose_weight',
     emoji: '🔥',
-    label: 'Жин хасах',
+    title: 'Жин хасах',
     features: ['Илчлэг бага хоол', 'Уураг ихтэй'],
   },
   {
     value: 'gain_weight',
     emoji: '💪',
-    label: 'Булчин нэмэх',
+    title: 'Жин нэмэх',
     features: ['Уураг өндөр', 'Илчлэг хангалттай'],
   },
   {
     value: 'maintain',
     emoji: '⚖️',
-    label: 'Жин хадгалах',
+    title: 'Жин хадгалах',
     features: ['Тэнцвэртэй хооллолт'],
+  },
+  {
+    value: 'fitness',
+    emoji: '🏋️',
+    title: 'Фитнес',
+    features: ['Дасгалтай уялдсан', 'Макро тэнцвэртэй'],
   },
   {
     value: 'general',
     emoji: '🌱',
-    label: 'Эрүүл байх',
+    title: 'Эрүүл байх',
     features: ['Олон төрлийн хоол'],
   },
 ]
@@ -46,129 +53,70 @@ export default function GoalScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <OnboardingLayout
+      step={3}
+      total={5}
+      title="Юу хийхийг хүсэж байна вэ?"
+      subtitle="Зорилгод тохирсон жор, хооллолтын санал болгоно"
+      onNext={handleContinue}
+      onBack={() => router.back()}
+    >
       <ScrollView
-        contentContainerStyle={styles.content}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: Theme.space.xxxl }}
         showsVerticalScrollIndicator={false}
       >
-        <OnboardingProgress current={3} total={5} />
-
-        <Text style={styles.title}>Юу хийхийг хүсэж байна вэ?</Text>
-        <Text style={styles.subtitle}>Зорилгод тохирсон жор санал болгоно</Text>
-
-        <View style={styles.grid}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Theme.space.md }}>
           {GOALS.map((item) => {
             const selected = goal === item.value
             return (
               <Pressable
                 key={item.value}
                 onPress={() => setGoal(item.value)}
-                style={({ pressed }) => [
-                  styles.card,
-                  selected && styles.cardSelected,
-                  pressed && styles.pressed,
-                ]}
+                style={({ pressed }) => ({
+                  width: '47%',
+                  minHeight: 150,
+                  borderRadius: Theme.radius.lg,
+                  borderWidth: selected ? 2 : 0.5,
+                  borderColor: selected ? Theme.colors.primary : Theme.colors.borderLight,
+                  backgroundColor: selected ? Theme.colors.primaryLight : Theme.colors.surface,
+                  padding: Theme.space.lg,
+                  opacity: pressed ? 0.95 : 1,
+                })}
               >
-                <Text style={styles.emoji}>{item.emoji}</Text>
-                <Text style={[styles.cardLabel, selected && styles.cardLabelSelected]}>
-                  {item.label}
+                <Text style={{ fontSize: 32, marginBottom: Theme.space.sm }}>{item.emoji}</Text>
+                <Text
+                  style={{
+                    fontSize: Theme.font.base,
+                    fontFamily: Theme.font.familyMedium,
+                    color: selected ? Theme.colors.primaryText : Theme.colors.text,
+                    marginBottom: Theme.space.sm,
+                  }}
+                >
+                  {item.title}
                 </Text>
-                {item.features.map((f) => (
-                  <Text key={f} style={[styles.feature, selected && styles.featureSelected]}>
-                    • {f}
+                {item.features.map((feature) => (
+                  <Text
+                    key={feature}
+                    style={{
+                      fontSize: Theme.font.xs,
+                      color: selected ? Theme.colors.primaryDark : Theme.colors.textMuted,
+                      lineHeight: 18,
+                    }}
+                  >
+                    {feature}
                   </Text>
                 ))}
-                {selected && (
-                  <View style={styles.check}>
-                    <Text style={styles.checkIcon}>✓</Text>
+                {selected ? (
+                  <View style={{ position: 'absolute', top: 12, right: 12 }}>
+                    <Ionicons name="checkmark-circle" size={22} color={Theme.colors.primary} />
                   </View>
-                )}
+                ) : null}
               </Pressable>
             )
           })}
         </View>
       </ScrollView>
-
-      <View style={styles.footer}>
-        <Pressable
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
-        >
-          <Text style={styles.backBtnText}>Буцах</Text>
-        </Pressable>
-        <Pressable
-          onPress={handleContinue}
-          style={({ pressed }) => [styles.nextBtn, pressed && styles.pressed]}
-        >
-          <Text style={styles.nextBtnText}>Үргэлжлүүлэх</Text>
-        </Pressable>
-      </View>
-    </SafeAreaView>
+    </OnboardingLayout>
   )
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFF7ED' },
-  content: { paddingHorizontal: 24, paddingBottom: 20 },
-  title: { fontSize: 26, fontWeight: '900', color: '#111827', marginTop: 12, marginBottom: 4 },
-  subtitle: { fontSize: 14, color: '#6B7280', marginBottom: 24, lineHeight: 20 },
-
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  card: {
-    width: '47%',
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
-    padding: 18,
-    gap: 6,
-    minHeight: 140,
-  },
-  cardSelected: { borderColor: '#F97316', backgroundColor: '#FFFBF7' },
-  emoji: { fontSize: 32 },
-  cardLabel: { fontSize: 16, fontWeight: '800', color: '#111827', marginTop: 4 },
-  cardLabelSelected: { color: '#EA580C' },
-  feature: { fontSize: 12, color: '#9CA3AF' },
-  featureSelected: { color: '#FB923C' },
-  check: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#F97316',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkIcon: { fontSize: 11, fontWeight: '900', color: '#FFFFFF' },
-
-  footer: {
-    flexDirection: 'row',
-    gap: 12,
-    paddingHorizontal: 24,
-    paddingBottom: 16,
-    paddingTop: 8,
-  },
-  backBtn: {
-    height: 52,
-    flex: 1,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backBtnText: { fontSize: 15, fontWeight: '800', color: '#374151' },
-  nextBtn: {
-    height: 52,
-    flex: 2,
-    borderRadius: 16,
-    backgroundColor: '#F97316',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nextBtnText: { fontSize: 15, fontWeight: '900', color: '#FFFFFF' },
-  pressed: { opacity: 0.84 },
-})

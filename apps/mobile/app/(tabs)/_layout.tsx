@@ -49,7 +49,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="meal-plan" options={{ title: 'Дэглэм', tabBarIcon: MealPlanIcon }} />
       <Tabs.Screen name="profile" options={{ title: 'Профайл', tabBarIcon: ProfileIcon }} />
       <Tabs.Screen name="fridge" options={{ href: null }} />
-      <Tabs.Screen name="chat" options={{ href: null }} />
     </Tabs>
   )
 }

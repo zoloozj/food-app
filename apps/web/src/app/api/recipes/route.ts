@@ -3,49 +3,133 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { MealType } from "@/types/database";
 
+type RecipeSort = "latest" | "popular" | "random";
+
+const RECIPE_SELECT =
+  "id, name_mn, name_en, meal_type, calories, protein_g, carbs_g, fat_g, suitable_for, avoid_if, prep_minutes, difficulty, image_url, description_mn, instructions_mn, view_count, created_at";
+const CATEGORY_VALUES = new Set([
+  "breakfast",
+  "lunch",
+  "dinner",
+  "snack",
+  "fitness",
+  "vegan",
+  "vegetarian",
+  "kids",
+  "world",
+  "mongol",
+]);
+
 function isMealType(value: string | null): value is MealType {
   return value === "breakfast" || value === "lunch" || value === "dinner" || value === "snack";
 }
 
 function parseLimit(value: string | null): number {
-  const parsed = Number.parseInt(value ?? "20", 10);
+  const parsed = Number.parseInt(value ?? "5", 10);
 
   if (!Number.isFinite(parsed) || parsed < 1) {
-    return 20;
+    return 5;
   }
 
   return Math.min(parsed, 100);
+}
+
+function parseSort(value: string | null): RecipeSort {
+  if (value === "latest" || value === "popular" || value === "random") {
+    return value;
+  }
+
+  return "popular";
 }
 
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { searchParams } = request.nextUrl;
   const mealType = searchParams.get("meal_type");
+  const category = searchParams.get("category");
   const suitableFor = searchParams.get("suitable_for");
   const limit = parseLimit(searchParams.get("limit"));
+  const sort = parseSort(searchParams.get("sort"));
+  const fallback = searchParams.get("fallback") !== "false";
 
-  let query = supabase
-    .from("recipes")
-    .select("id, name_mn, name_en, meal_type, calories, protein_g, carbs_g, fat_g, suitable_for, avoid_if, prep_minutes, difficulty, image_url, description_mn, instructions_mn", {
-      count: "exact",
-    })
-    .eq("is_published", true)
-    .order("view_count", { ascending: false })
-    .limit(limit);
+  const buildQuery = () => {
+    let query = supabase
+      .from("recipes")
+      .select(RECIPE_SELECT)
+      .eq("is_published", true)
+      .limit(limit);
 
-  if (isMealType(mealType)) {
-    query = query.eq("meal_type", mealType);
+    if (suitableFor) {
+      query = query.contains("suitable_for", [suitableFor]);
+    }
+
+    if (category && CATEGORY_VALUES.has(category)) {
+      if (isMealType(category)) {
+        query = query.eq("meal_type", category);
+      } else {
+        query = query.contains("suitable_for", [category]);
+      }
+    }
+
+    if (sort === "latest") {
+      query = query.order("created_at", { ascending: false });
+    } else if (sort === "popular") {
+      query = query.order("view_count", { ascending: false });
+    } else {
+      query = query.order("id", { ascending: false });
+    }
+
+    return query;
+  };
+
+  let recipes: unknown[] = [];
+
+  if (isMealType(mealType) && !category) {
+    const { data, error } = await buildQuery().eq("meal_type", mealType);
+
+    if (error) {
+      return NextResponse.json({ error: "Жорууд авахад алдаа гарлаа" }, { status: 500 });
+    }
+
+    recipes = data ?? [];
+  } else {
+    const { data, error } = await buildQuery();
+
+    if (error) {
+      return NextResponse.json({ error: "Жорууд авахад алдаа гарлаа" }, { status: 500 });
+    }
+
+    recipes = data ?? [];
   }
 
-  if (suitableFor) {
-    query = query.contains("suitable_for", [suitableFor]);
+  if (fallback && recipes.length < 3 && isMealType(mealType) && !category) {
+    const { data, error } = await buildQuery();
+
+    if (error) {
+      return NextResponse.json({ error: "Жорууд авахад алдаа гарлаа" }, { status: 500 });
+    }
+
+    recipes = data ?? [];
   }
 
-  const { data: recipes, count, error } = await query;
+  if (fallback && recipes.length < 3 && !category && !suitableFor) {
+    const { data, error } = await supabase
+      .from("recipes")
+      .select(RECIPE_SELECT)
+      .eq("is_published", true)
+      .order("id", { ascending: true })
+      .limit(limit);
 
-  if (error) {
-    return NextResponse.json({ error: "Жорууд авахад алдаа гарлаа" }, { status: 500 });
+    if (error) {
+      return NextResponse.json({ error: "Жорууд авахад алдаа гарлаа" }, { status: 500 });
+    }
+
+    recipes = data ?? [];
   }
 
-  return NextResponse.json({ data: recipes ?? [], count: count ?? 0 });
+  return NextResponse.json({
+    recipes,
+    data: recipes,
+    count: recipes.length,
+  });
 }

@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import {
@@ -5,16 +6,16 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   ToastAndroid,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 
-import { OnboardingProgress } from '../../components/OnboardingProgress'
-import api from '../../lib/api'
-import { useOnboardingStore } from '../../lib/onboarding-store'
+import { OnboardingLayout } from '@/components/onboarding/OnboardingLayout'
+import { Card } from '@/components/ui/Card'
+import api from '@/lib/api'
+import { Theme } from '@/lib/theme'
+import { useOnboardingStore } from '@/lib/onboarding-store'
 
 const CONDITIONS = [
   { value: 'diabetes', label: 'Чихрийн шижин' },
@@ -36,7 +37,7 @@ export default function HealthScreen() {
 
   function toggleCondition(value: string) {
     setConditions((prev) =>
-      prev.includes(value) ? prev.filter((c) => c !== value) : [...prev, value],
+      prev.includes(value) ? prev.filter((condition) => condition !== value) : [...prev, value],
     )
   }
 
@@ -60,15 +61,13 @@ export default function HealthScreen() {
         onboarded_at: new Date().toISOString(),
       })
 
-      setSavingMessage('AI чиний эхний санал бэлдэж байна...')
-
-      // Brief pause for the welcome message
+      setSavingMessage('AI таны эхний саналыг бэлдэж байна...')
       await new Promise((resolve) => setTimeout(resolve, 1200))
 
       reset()
 
       if (Platform.OS === 'android') {
-        ToastAndroid.show('Тавтай морилно уу! 🎉 Эхний саналаа үзнэ үү', ToastAndroid.LONG)
+        ToastAndroid.show('Тавтай морилно уу! Эхний саналаа үзнэ үү', ToastAndroid.LONG)
       }
 
       router.replace('/(tabs)')
@@ -80,172 +79,144 @@ export default function HealthScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
+    <>
+      <OnboardingLayout
+        step={5}
+        total={5}
+        title="Эрүүл мэндийн нөхцөл"
+        subtitle="Хэрэв байгаа бол хоолны санал түүнд тохирно (заавал биш)"
+        onNext={handleFinish}
+        onBack={() => router.back()}
+        nextLabel="Дуусгах"
+        loading={saving}
       >
-        <OnboardingProgress current={5} total={5} />
-
-        <Text style={styles.title}>Эрүүл мэндийн нөхцөл</Text>
-        <Text style={styles.subtitle}>
-          Хэрэв байгаа бол хоол нь түүнд тохирно (заавал биш)
-        </Text>
-
-        <View style={styles.privacyNote}>
-          <Text style={styles.privacyText}>🔒 Энэ мэдээлэл бусдад харагдахгүй</Text>
-        </View>
-
-        <View style={styles.checkboxList}>
-          {CONDITIONS.map((opt) => {
-            const checked = conditions.includes(opt.value)
-            return (
-              <Pressable
-                key={opt.value}
-                onPress={() => toggleCondition(opt.value)}
-                style={({ pressed }) => [styles.checkboxRow, pressed && styles.pressed]}
-              >
-                <View style={checked ? styles.checkboxSelected : styles.checkbox}>
-                  {checked && <Text style={styles.checkmark}>✓</Text>}
-                </View>
-                <Text style={styles.checkboxText}>{opt.label}</Text>
-              </Pressable>
-            )
-          })}
-        </View>
-
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <Pressable
-          disabled={saving}
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: Theme.space.xxxl }}
+          showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.backBtnText}>Буцах</Text>
-        </Pressable>
-        <Pressable
-          disabled={saving}
-          onPress={handleFinish}
-          style={({ pressed }) => [styles.finishBtn, pressed && styles.pressed]}
-        >
-          {saving ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
-          ) : (
-            <Text style={styles.finishBtnText}>Дуусгах ✓</Text>
-          )}
-        </Pressable>
-      </View>
+          <Card
+            padding={Theme.space.md}
+            style={{
+              backgroundColor: '#DBEAFE',
+              borderColor: '#BFDBFE',
+              marginBottom: Theme.space.xxl,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: Theme.space.sm,
+            }}
+          >
+            <Ionicons name="lock-closed-outline" size={18} color={Theme.colors.info} />
+            <Text
+              style={{
+                flex: 1,
+                fontSize: Theme.font.sm,
+                color: Theme.colors.info,
+                lineHeight: 20,
+              }}
+            >
+              Энэ мэдээлэл бусдад харагдахгүй
+            </Text>
+          </Card>
 
-      {/* Loading overlay */}
-      {saving && (
-        <View style={styles.overlay}>
-          <View style={styles.overlayCard}>
-            <ActivityIndicator color="#F97316" size="large" />
-            <Text style={styles.overlayText}>{savingMessage}</Text>
+          <View style={{ gap: Theme.space.md }}>
+            {CONDITIONS.map((option) => {
+              const checked = conditions.includes(option.value)
+              return (
+                <Pressable
+                  key={option.value}
+                  onPress={() => toggleCondition(option.value)}
+                  style={({ pressed }) => ({
+                    backgroundColor: checked ? Theme.colors.primaryLight : Theme.colors.surface,
+                    borderRadius: Theme.radius.lg,
+                    borderWidth: checked ? 2 : 0.5,
+                    borderColor: checked ? Theme.colors.primary : Theme.colors.borderLight,
+                    padding: Theme.space.md,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: Theme.space.md,
+                    opacity: pressed ? 0.95 : 1,
+                  })}
+                >
+                  <View
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 8,
+                      borderWidth: checked ? 0 : 0.5,
+                      borderColor: Theme.colors.border,
+                      backgroundColor: checked ? Theme.colors.primary : Theme.colors.surface,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {checked ? (
+                      <Ionicons name="checkmark" size={16} color={Theme.colors.textInverse} />
+                    ) : null}
+                  </View>
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: Theme.font.base,
+                      color: Theme.colors.text,
+                    }}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              )
+            })}
           </View>
+
+          {error ? (
+            <Text
+              style={{
+                marginTop: Theme.space.xl,
+                borderRadius: Theme.radius.lg,
+                backgroundColor: '#FEF2F2',
+                padding: Theme.space.md,
+                color: Theme.colors.danger,
+                fontSize: Theme.font.sm,
+                lineHeight: 20,
+              }}
+            >
+              {error}
+            </Text>
+          ) : null}
+        </ScrollView>
+      </OnboardingLayout>
+
+      {saving ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            backgroundColor: 'rgba(10,10,10,0.45)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: Theme.space.xl,
+          }}
+        >
+          <Card padding={Theme.space.xxxl} style={{ alignItems: 'center', width: 260 }}>
+            <ActivityIndicator color={Theme.colors.primary} size="large" />
+            <Text
+              style={{
+                fontSize: Theme.font.sm,
+                fontFamily: Theme.font.familyMedium,
+                color: Theme.colors.textSecondary,
+                textAlign: 'center',
+                lineHeight: 20,
+                marginTop: Theme.space.lg,
+              }}
+            >
+              {savingMessage}
+            </Text>
+          </Card>
         </View>
-      )}
-    </SafeAreaView>
+      ) : null}
+    </>
   )
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFF7ED' },
-  content: { paddingHorizontal: 24, paddingBottom: 20 },
-  title: { fontSize: 26, fontWeight: '900', color: '#111827', marginTop: 12, marginBottom: 4 },
-  subtitle: { fontSize: 14, color: '#6B7280', marginBottom: 16, lineHeight: 20 },
-
-  privacyNote: {
-    borderRadius: 12,
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginBottom: 24,
-  },
-  privacyText: { fontSize: 13, color: '#1D4ED8', fontWeight: '600' },
-
-  checkboxList: { gap: 16 },
-  checkboxRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: '#D1D5DB',
-    backgroundColor: '#FFFFFF',
-    flexShrink: 0,
-  },
-  checkboxSelected: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
-    backgroundColor: '#F97316',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  checkmark: { fontSize: 14, fontWeight: '900', color: '#FFFFFF' },
-  checkboxText: { fontSize: 15, color: '#374151', fontWeight: '600', flex: 1 },
-
-  errorText: {
-    marginTop: 20,
-    borderRadius: 14,
-    backgroundColor: '#FEF2F2',
-    padding: 14,
-    color: '#DC2626',
-    fontSize: 14,
-  },
-
-  footer: {
-    flexDirection: 'row',
-    gap: 12,
-    paddingHorizontal: 24,
-    paddingBottom: 16,
-    paddingTop: 8,
-  },
-  backBtn: {
-    height: 52,
-    flex: 1,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backBtnText: { fontSize: 15, fontWeight: '800', color: '#374151' },
-  finishBtn: {
-    height: 52,
-    flex: 2,
-    borderRadius: 16,
-    backgroundColor: '#16A34A',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  finishBtnText: { fontSize: 16, fontWeight: '900', color: '#FFFFFF' },
-  pressed: { opacity: 0.84 },
-
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  overlayCard: {
-    borderRadius: 24,
-    backgroundColor: '#FFFFFF',
-    padding: 32,
-    alignItems: 'center',
-    gap: 16,
-    width: 240,
-  },
-  overlayText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#374151',
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-})

@@ -1,33 +1,35 @@
+import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 
-import { OnboardingProgress } from '../../components/OnboardingProgress'
-import { useOnboardingStore } from '../../lib/onboarding-store'
+import { OnboardingLayout } from '@/components/onboarding/OnboardingLayout'
+import { Card } from '@/components/ui/Card'
+import { Theme } from '@/lib/theme'
+import { useOnboardingStore } from '@/lib/onboarding-store'
 
 type FoodStyle = 'mixed' | 'mongol' | 'vegetarian' | 'vegan' | 'any'
 type SkillLevel = 'beginner' | 'intermediate' | 'advanced'
 
 const FOOD_STYLES: { value: FoodStyle; emoji: string; label: string }[] = [
-  { value: 'mixed', emoji: '🍖', label: 'Бүх төрлийн' },
+  { value: 'mixed', emoji: '🍽️', label: 'Бүх төрлийн' },
   { value: 'mongol', emoji: '🥩', label: 'Монгол хоол' },
   { value: 'vegetarian', emoji: '🥗', label: 'Цагаан хоол' },
   { value: 'vegan', emoji: '🥕', label: 'Vegan' },
   { value: 'any', emoji: '🌎', label: 'Олон улсын' },
 ]
 
-const SKILL_LEVELS: { value: SkillLevel; emoji: string; label: string; sub: string }[] = [
-  { value: 'beginner', emoji: '🌱', label: 'Анхан шатны', sub: 'Хялбар жор' },
-  { value: 'intermediate', emoji: '🍳', label: 'Дунд', sub: 'Зарим арга мэднэ' },
-  { value: 'advanced', emoji: '👨‍🍳', label: 'Туршлагатай', sub: 'Бүх жорыг чадна' },
+const SKILL_LEVELS: { value: SkillLevel; emoji: string; title: string; desc: string }[] = [
+  { value: 'beginner', emoji: '🌱', title: 'Анхан шатны', desc: 'Хялбар жор илүү тохирно' },
+  { value: 'intermediate', emoji: '🍳', title: 'Дунд', desc: 'Зарим арга мэднэ' },
+  { value: 'advanced', emoji: '👨‍🍳', title: 'Туршлагатай', desc: 'Олон алхамтай жор чадна' },
 ]
 
 const ALLERGIES: { value: string; label: string }[] = [
-  { value: 'dairy', label: 'Сүү бүтээгдэхүүн' },
+  { value: 'dairy', label: 'Сүү, сүүн бүтээгдэхүүн' },
   { value: 'eggs', label: 'Өндөг' },
   { value: 'nuts', label: 'Самар' },
-  { value: 'gluten', label: 'Цайвар (глютен)' },
+  { value: 'gluten', label: 'Цавуулаг (глютен)' },
   { value: 'fish', label: 'Загас' },
 ]
 
@@ -47,7 +49,7 @@ export default function PreferencesScreen() {
 
   function toggleAllergy(value: string) {
     setAllergies((prev) =>
-      prev.includes(value) ? prev.filter((a) => a !== value) : [...prev, value],
+      prev.includes(value) ? prev.filter((allergy) => allergy !== value) : [...prev, value],
     )
   }
 
@@ -57,266 +59,269 @@ export default function PreferencesScreen() {
       return
     }
     setSkillError(false)
-    setData({ food_style: foodStyle, skill_level: skillLevel, household_size: householdSize, allergies })
+    setData({
+      food_style: foodStyle,
+      skill_level: skillLevel,
+      household_size: householdSize,
+      allergies,
+    })
     router.push('/onboarding/health')
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <OnboardingLayout
+      step={4}
+      total={5}
+      title="Ямар хоол идэх дуртай вэ?"
+      subtitle="AI таны амт, ур чадвар, гэр бүлийн хэмжээнд тааруулна"
+      onNext={handleContinue}
+      onBack={() => router.back()}
+    >
       <ScrollView
-        contentContainerStyle={styles.content}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: Theme.space.xxxl }}
         showsVerticalScrollIndicator={false}
       >
-        <OnboardingProgress current={4} total={5} />
-
-        <Text style={styles.title}>Ямар хоол идэх дуртай вэ?</Text>
-
-        {/* Food style */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Хоолны хэв маяг</Text>
-          <View style={styles.chipRow}>
-            {FOOD_STYLES.map((opt) => {
-              const selected = foodStyle === opt.value
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => setFoodStyle(opt.value)}
-                  style={({ pressed }) => [
-                    styles.chip,
-                    selected && styles.chipSelected,
-                    pressed && styles.pressed,
-                  ]}
+        <SectionLabel label="Хоолны хэв маяг" />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Theme.space.sm }}>
+          {FOOD_STYLES.map((option) => {
+            const selected = foodStyle === option.value
+            return (
+              <Pressable
+                key={option.value}
+                onPress={() => setFoodStyle(option.value)}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: Theme.space.xs,
+                  paddingHorizontal: Theme.space.md,
+                  paddingVertical: 10,
+                  borderRadius: Theme.radius.full,
+                  borderWidth: selected ? 2 : 0.5,
+                  borderColor: selected ? Theme.colors.primary : Theme.colors.borderLight,
+                  backgroundColor: selected ? Theme.colors.primaryLight : Theme.colors.surface,
+                  opacity: pressed ? 0.92 : 1,
+                })}
+              >
+                <Text style={{ fontSize: 16 }}>{option.emoji}</Text>
+                <Text
+                  style={{
+                    fontSize: Theme.font.sm,
+                    fontFamily: Theme.font.familyMedium,
+                    color: selected ? Theme.colors.primaryText : Theme.colors.textSecondary,
+                  }}
                 >
-                  <Text style={styles.chipEmoji}>{opt.emoji}</Text>
-                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                    {opt.label}
+                  {option.label}
+                </Text>
+              </Pressable>
+            )
+          })}
+        </View>
+
+        <View style={{ height: Theme.space.xxl }} />
+
+        <SectionLabel label="Хоол хийх ур чадвар" />
+        {skillError ? <ErrorText message="Ур чадварын түвшин сонгоно уу" /> : null}
+        <View style={{ gap: Theme.space.sm }}>
+          {SKILL_LEVELS.map((option) => {
+            const selected = skillLevel === option.value
+            return (
+              <Pressable
+                key={option.value}
+                onPress={() => {
+                  setSkillLevel(option.value)
+                  setSkillError(false)
+                }}
+                style={({ pressed }) => ({
+                  backgroundColor: selected ? Theme.colors.primaryLight : Theme.colors.surface,
+                  borderRadius: Theme.radius.lg,
+                  borderWidth: selected ? 2 : 0.5,
+                  borderColor: selected ? Theme.colors.primary : Theme.colors.borderLight,
+                  padding: Theme.space.md,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  opacity: pressed ? 0.95 : 1,
+                })}
+              >
+                <Text style={{ fontSize: 28, marginRight: Theme.space.md }}>{option.emoji}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: Theme.font.base,
+                      fontFamily: Theme.font.familyMedium,
+                      color: Theme.colors.text,
+                    }}
+                  >
+                    {option.title}
                   </Text>
-                </Pressable>
-              )
-            })}
-          </View>
+                  <Text
+                    style={{
+                      fontSize: Theme.font.sm,
+                      color: Theme.colors.textSecondary,
+                      marginTop: 2,
+                    }}
+                  >
+                    {option.desc}
+                  </Text>
+                </View>
+                {selected ? (
+                  <Ionicons name="checkmark-circle" size={22} color={Theme.colors.primary} />
+                ) : null}
+              </Pressable>
+            )
+          })}
         </View>
 
-        {/* Skill level */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Хоол хийх ур чадвар</Text>
-          {skillError && (
-            <Text style={styles.errorText}>Ур чадварын түвшин сонгоно уу</Text>
-          )}
-          <View style={styles.skillList}>
-            {SKILL_LEVELS.map((opt) => {
-              const selected = skillLevel === opt.value
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => { setSkillLevel(opt.value); setSkillError(false) }}
-                  style={({ pressed }) => [
-                    styles.skillCard,
-                    selected && styles.skillCardSelected,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.skillEmoji}>{opt.emoji}</Text>
-                  <View style={styles.skillText}>
-                    <Text style={[styles.skillLabel, selected && styles.skillLabelSelected]}>
-                      {opt.label}
-                    </Text>
-                    <Text style={styles.skillSub}>{opt.sub}</Text>
-                  </View>
-                  {selected && (
-                    <View style={styles.check}>
-                      <Text style={styles.checkIcon}>✓</Text>
-                    </View>
-                  )}
-                </Pressable>
-              )
-            })}
-          </View>
-        </View>
+        <View style={{ height: Theme.space.xxl }} />
 
-        {/* Household size */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Хэдэн хүний хоол хийх вэ?</Text>
-          <View style={styles.stepper}>
-            <Pressable
-              onPress={() => setHouseholdSize((n) => Math.max(1, n - 1))}
-              style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}
-            >
-              <Text style={styles.stepBtnText}>−</Text>
-            </Pressable>
-            <Text style={styles.stepValue}>{householdSize} хүн</Text>
-            <Pressable
-              onPress={() => setHouseholdSize((n) => Math.min(8, n + 1))}
-              style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}
-            >
-              <Text style={styles.stepBtnText}>+</Text>
-            </Pressable>
-          </View>
-        </View>
+        <SectionLabel label="Хэдэн хүний хоол хийх вэ?" />
+        <Card
+          padding={Theme.space.md}
+          style={{
+            alignSelf: 'flex-start',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: Theme.space.lg,
+          }}
+        >
+          <StepperButton
+            icon="remove"
+            onPress={() => setHouseholdSize((value) => Math.max(1, value - 1))}
+          />
+          <Text
+            style={{
+              fontSize: Theme.font.lg,
+              fontFamily: Theme.font.familyMedium,
+              color: Theme.colors.text,
+              minWidth: 74,
+              textAlign: 'center',
+            }}
+          >
+            {householdSize} хүн
+          </Text>
+          <StepperButton
+            icon="add"
+            onPress={() => setHouseholdSize((value) => Math.min(8, value + 1))}
+          />
+        </Card>
 
-        {/* Allergies */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Хоол хориг (заавал биш)</Text>
-          <View style={styles.checkboxList}>
-            {ALLERGIES.map((opt) => {
-              const checked = allergies.includes(opt.value)
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => toggleAllergy(opt.value)}
-                  style={({ pressed }) => [styles.checkboxRow, pressed && styles.pressed]}
-                >
-                  <View style={checked ? styles.checkboxSelected : styles.checkbox}>
-                    {checked && <Text style={styles.checkmark}>✓</Text>}
-                  </View>
-                  <Text style={styles.checkboxText}>{opt.label}</Text>
-                </Pressable>
-              )
-            })}
-          </View>
+        <View style={{ height: Theme.space.xxl }} />
+
+        <SectionLabel label="Хоол хориг, харшил (заавал биш)" />
+        <View style={{ gap: Theme.space.md }}>
+          {ALLERGIES.map((option) => {
+            const checked = allergies.includes(option.value)
+            return (
+              <CheckRow
+                key={option.value}
+                label={option.label}
+                checked={checked}
+                onPress={() => toggleAllergy(option.value)}
+              />
+            )
+          })}
         </View>
       </ScrollView>
-
-      <View style={styles.footer}>
-        <Pressable
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
-        >
-          <Text style={styles.backBtnText}>Буцах</Text>
-        </Pressable>
-        <Pressable
-          onPress={handleContinue}
-          style={({ pressed }) => [styles.nextBtn, pressed && styles.pressed]}
-        >
-          <Text style={styles.nextBtnText}>Үргэлжлүүлэх</Text>
-        </Pressable>
-      </View>
-    </SafeAreaView>
+    </OnboardingLayout>
   )
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFF7ED' },
-  content: { paddingHorizontal: 24, paddingBottom: 20 },
-  title: { fontSize: 26, fontWeight: '900', color: '#111827', marginTop: 12, marginBottom: 20 },
+function SectionLabel({ label }: { label: string }) {
+  return (
+    <Text
+      style={{
+        fontSize: Theme.font.sm,
+        fontFamily: Theme.font.familyMedium,
+        color: Theme.colors.text,
+        marginBottom: Theme.space.md,
+      }}
+    >
+      {label}
+    </Text>
+  )
+}
 
-  section: { marginBottom: 24 },
-  sectionLabel: { fontSize: 14, fontWeight: '800', color: '#374151', marginBottom: 12 },
-  errorText: { fontSize: 12, color: '#DC2626', marginBottom: 8 },
+function StepperButton({
+  icon,
+  onPress,
+}: {
+  icon: 'add' | 'remove'
+  onPress: () => void
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: 40,
+        height: 40,
+        borderRadius: Theme.radius.md,
+        backgroundColor: Theme.colors.surfaceMuted,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: pressed ? 0.8 : 1,
+      })}
+    >
+      <Ionicons name={icon} size={20} color={Theme.colors.text} />
+    </Pressable>
+  )
+}
 
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
-  },
-  chipSelected: { borderColor: '#F97316', backgroundColor: '#FFEDD5' },
-  chipEmoji: { fontSize: 16 },
-  chipText: { fontSize: 13, fontWeight: '700', color: '#374151' },
-  chipTextSelected: { color: '#EA580C' },
+function CheckRow({
+  label,
+  checked,
+  onPress,
+}: {
+  label: string
+  checked: boolean
+  onPress: () => void
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: Theme.space.md,
+        opacity: pressed ? 0.85 : 1,
+      })}
+    >
+      <View
+        style={{
+          width: 24,
+          height: 24,
+          borderRadius: 8,
+          borderWidth: checked ? 0 : 0.5,
+          borderColor: Theme.colors.border,
+          backgroundColor: checked ? Theme.colors.primary : Theme.colors.surface,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {checked ? <Ionicons name="checkmark" size={16} color={Theme.colors.textInverse} /> : null}
+      </View>
+      <Text
+        style={{
+          flex: 1,
+          fontSize: Theme.font.base,
+          color: Theme.colors.text,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  )
+}
 
-  skillList: { gap: 10 },
-  skillCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
-    padding: 14,
-  },
-  skillCardSelected: { borderColor: '#F97316', backgroundColor: '#FFFBF7' },
-  skillEmoji: { fontSize: 26 },
-  skillText: { flex: 1 },
-  skillLabel: { fontSize: 14, fontWeight: '700', color: '#374151' },
-  skillLabelSelected: { color: '#EA580C' },
-  skillSub: { fontSize: 12, color: '#9CA3AF', marginTop: 2 },
-  check: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#F97316',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkIcon: { fontSize: 11, fontWeight: '900', color: '#FFFFFF' },
-
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 20,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#E5E7EB',
-    padding: 14,
-    alignSelf: 'flex-start',
-  },
-  stepBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: '#F3F4F6',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepBtnText: { fontSize: 22, fontWeight: '700', color: '#374151' },
-  stepValue: { fontSize: 17, fontWeight: '800', color: '#111827', minWidth: 64, textAlign: 'center' },
-
-  checkboxList: { gap: 14 },
-  checkboxRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    borderColor: '#D1D5DB',
-    backgroundColor: '#FFFFFF',
-  },
-  checkboxSelected: {
-    width: 22,
-    height: 22,
-    borderRadius: 7,
-    backgroundColor: '#F97316',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkmark: { fontSize: 13, fontWeight: '900', color: '#FFFFFF' },
-  checkboxText: { fontSize: 15, color: '#374151', fontWeight: '600' },
-
-  footer: {
-    flexDirection: 'row',
-    gap: 12,
-    paddingHorizontal: 24,
-    paddingBottom: 16,
-    paddingTop: 8,
-  },
-  backBtn: {
-    height: 52,
-    flex: 1,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backBtnText: { fontSize: 15, fontWeight: '800', color: '#374151' },
-  nextBtn: {
-    height: 52,
-    flex: 2,
-    borderRadius: 16,
-    backgroundColor: '#F97316',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nextBtnText: { fontSize: 15, fontWeight: '900', color: '#FFFFFF' },
-  pressed: { opacity: 0.84 },
-})
+function ErrorText({ message }: { message: string }) {
+  return (
+    <Text
+      style={{
+        fontSize: Theme.font.xs,
+        color: Theme.colors.danger,
+        marginBottom: Theme.space.sm,
+      }}
+    >
+      {message}
+    </Text>
+  )
+}

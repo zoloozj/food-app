@@ -54,6 +54,13 @@ function AuthGuard() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.log('Auth event:', event)
+      if (event === 'SIGNED_OUT' || !session) {
+        queryClient.clear()
+        if (segmentRef.current !== '(auth)') router.replace('/(auth)/login')
+        return
+      }
+
       if (event === 'TOKEN_REFRESHED') return
       await applyRouting(session)
     })
@@ -80,7 +87,16 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
         <AuthGuard />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Theme.colors.bg } }} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Theme.colors.bg } }}>
+          <Stack.Screen
+            name="chat"
+            options={{
+              headerShown: false,
+              presentation: 'modal',
+              animation: 'slide_from_bottom',
+            }}
+          />
+        </Stack>
       </SafeAreaProvider>
     </QueryClientProvider>
   )

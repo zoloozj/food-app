@@ -19,12 +19,36 @@ import { supabase } from '@/lib/supabase'
 import { Theme } from '@/lib/theme'
 import type { Recipe } from '@/lib/types'
 
-type RecipesResponse = { recipes: Recipe[] }
+type MealType = 'breakfast' | 'lunch' | 'dinner'
 
-function getGreeting() {
+type RecipesResponse = {
+  recipes?: Recipe[]
+  data?: Recipe[]
+}
+
+const CATEGORY_ITEMS = [
+  { id: 'breakfast', label: 'Өглөө', emoji: '🥐' },
+  { id: 'lunch', label: 'Өдөр', emoji: '🍽️' },
+  { id: 'dinner', label: 'Орой', emoji: '🌙' },
+  { id: 'snack', label: 'Зууш', emoji: '🥨' },
+  { id: 'fitness', label: 'Фитнес', emoji: '💪' },
+  { id: 'vegan', label: 'Vegan', emoji: '🥕' },
+  { id: 'kids', label: 'Хүүхэд', emoji: '👶' },
+  { id: 'world', label: 'Дэлхий', emoji: '🌍' },
+]
+
+function getRecipes(response: RecipesResponse): Recipe[] {
+  return response.recipes ?? response.data ?? []
+}
+
+function getGreeting(): { greeting: string; meal: MealType; mealLabel: string } {
   const hour = new Date().getHours()
-  if (hour < 11) return { greeting: 'Өглөөний мэнд', meal: 'breakfast', mealLabel: 'Өглөөний хоол' }
-  if (hour < 17) return { greeting: 'Өдрийн мэнд', meal: 'lunch', mealLabel: 'Өдрийн хоол' }
+  if (hour < 11) {
+    return { greeting: 'Өглөөний мэнд', meal: 'breakfast', mealLabel: 'Өглөөний хоол' }
+  }
+  if (hour < 17) {
+    return { greeting: 'Өдрийн мэнд', meal: 'lunch', mealLabel: 'Өдрийн хоол' }
+  }
   return { greeting: 'Оройн мэнд', meal: 'dinner', mealLabel: 'Оройн хоол' }
 }
 
@@ -36,43 +60,82 @@ export default function HomeScreen() {
   const { data: profile } = useQuery({
     queryKey: ['user-profile'],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
       if (!user) return null
-      const { data } = await supabase
-        .from('user_profiles')
-        .select('*')
-        .eq('id', user.id)
-        .single()
+      const { data } = await supabase.from('user_profiles').select('*').eq('id', user.id).single()
       return { ...data, email: user.email }
     },
   })
 
-  const { data: todaysRecipes, isLoading, refetch } = useQuery({
+  const {
+    data: todaysRecipes,
+    isLoading: todayLoading,
+    refetch: refetchToday,
+  } = useQuery({
     queryKey: ['todays-recipes', meal],
     queryFn: async () => {
-      const res = await api.get<RecipesResponse>('/api/recipes', {
-        params: { meal_type: meal, limit: 5 },
+      let res = await api.get<RecipesResponse>('/api/recipes', {
+        params: { meal_type: meal, limit: 5, sort: 'popular' },
       })
-      return res.data.recipes ?? []
+      let recipes = getRecipes(res.data)
+
+      if (recipes.length < 3) {
+        res = await api.get<RecipesResponse>('/api/recipes', {
+          params: { limit: 5, sort: 'popular' },
+        })
+        recipes = getRecipes(res.data)
+      }
+
+      if (recipes.length < 3) {
+        res = await api.get<RecipesResponse>('/api/recipes', {
+          params: { limit: 5, sort: 'latest' },
+        })
+        recipes = getRecipes(res.data)
+      }
+
+      return recipes
     },
   })
 
-  const { data: latestRecipes } = useQuery({
+  const { data: latestRecipes, refetch: refetchLatest } = useQuery({
     queryKey: ['latest-recipes'],
     queryFn: async () => {
       const res = await api.get<RecipesResponse>('/api/recipes', {
         params: { limit: 6, sort: 'latest' },
       })
-      return res.data.recipes ?? []
+      return getRecipes(res.data)
+    },
+  })
+
+  const { data: discoverRecipes, refetch: refetchDiscover } = useQuery({
+    queryKey: ['discover-recipes'],
+    queryFn: async () => {
+      const res = await api.get<RecipesResponse>('/api/recipes', {
+        params: { limit: 8, sort: 'random' },
+      })
+      return getRecipes(res.data)
     },
   })
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
-    await refetch()
-    setRefreshing(false)
-  }, [refetch])
+    try {
+      await Promise.all([refetchToday(), refetchLatest(), refetchDiscover()])
+    } finally {
+      setRefreshing(false)
+    }
+  }, [refetchDiscover, refetchLatest, refetchToday])
 
+  const primaryRecipes = todaysRecipes?.length
+    ? todaysRecipes
+    : latestRecipes?.length
+      ? latestRecipes.slice(0, 5)
+      : discoverRecipes?.slice(0, 5) ?? []
+  const matchedMeal = primaryRecipes[0]?.meal_type === meal
+  const sectionTitle = matchedMeal ? 'Өнөөдрийн санал' : 'Сонгомол жорууд'
+  const sectionSubtitle = matchedMeal ? mealLabel : 'Чамд тохирсон жорууд'
   const initial = profile?.email?.[0]?.toUpperCase() ?? '?'
 
   return (
@@ -87,97 +150,114 @@ export default function HomeScreen() {
           />
         }
       >
-        {/* HEADER */}
-        <View style={{
-          paddingHorizontal: Theme.space.xl,
-          paddingTop: Theme.space.md,
-          paddingBottom: Theme.space.lg,
-        }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View
+          style={{
+            paddingHorizontal: Theme.space.xl,
+            paddingTop: Theme.space.md,
+            paddingBottom: Theme.space.lg,
+          }}
+        >
+          <View
+            style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+          >
             <View style={{ flex: 1 }}>
-              <Text style={{
-                fontSize: Theme.font.sm,
-                color: Theme.colors.textSecondary,
-                fontFamily: Theme.font.family,
-              }}>
+              <Text
+                style={{
+                  fontSize: Theme.font.sm,
+                  color: Theme.colors.textSecondary,
+                  fontFamily: Theme.font.family,
+                }}
+              >
                 {greeting} 👋
               </Text>
-              <Text style={{
-                fontSize: Theme.font.xxl,
-                fontFamily: Theme.font.familyMedium,
-                color: Theme.colors.text,
-                marginTop: 2,
-                letterSpacing: -0.5,
-              }}>
-                Юу хоол хийе?
-              </Text>
+              {/* <Text
+                style={{
+                  fontSize: Theme.font.xxl,
+                  fontFamily: Theme.font.familyMedium,
+                  color: Theme.colors.text,
+                  marginTop: 2,
+                  letterSpacing: 0,
+                }}
+              >
+                Ямар хоол хийх вэ?
+              </Text> */}
             </View>
             <Pressable
               onPress={() => router.push('/(tabs)/profile')}
-              style={{
+              style={({ pressed }) => ({
                 width: 40,
                 height: 40,
                 borderRadius: 20,
                 backgroundColor: Theme.colors.primaryLight,
                 justifyContent: 'center',
                 alignItems: 'center',
-              }}
+                opacity: pressed ? 0.85 : 1,
+              })}
             >
-              <Text style={{
-                fontSize: 16,
-                fontFamily: Theme.font.familyMedium,
-                color: Theme.colors.primaryText,
-              }}>
+              <Text
+                style={{
+                  fontSize: 16,
+                  fontFamily: Theme.font.familyMedium,
+                  color: Theme.colors.primaryText,
+                }}
+              >
                 {initial}
               </Text>
             </Pressable>
           </View>
         </View>
 
-        {/* TODAY'S SUGGESTIONS */}
         <View style={{ marginBottom: Theme.space.xl }}>
-          <View style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingHorizontal: Theme.space.xl,
-            marginBottom: Theme.space.md,
-          }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              paddingHorizontal: Theme.space.xl,
+              marginBottom: Theme.space.md,
+            }}
+          >
             <View>
-              <Text style={{
-                fontSize: Theme.font.lg,
-                fontFamily: Theme.font.familyMedium,
-                color: Theme.colors.text,
-              }}>
-                Өнөөдрийн санал
+              <Text
+                style={{
+                  fontSize: Theme.font.lg,
+                  fontFamily: Theme.font.familyMedium,
+                  color: Theme.colors.text,
+                }}
+              >
+                {sectionTitle}
               </Text>
-              <Text style={{
-                fontSize: Theme.font.xs,
-                color: Theme.colors.textMuted,
-                marginTop: 2,
-              }}>
-                {mealLabel}
+              <Text
+                style={{
+                  fontSize: Theme.font.xs,
+                  color: Theme.colors.textMuted,
+                  marginTop: 2,
+                }}
+              >
+                {sectionSubtitle}
               </Text>
             </View>
             <Pressable onPress={() => router.push('/(tabs)/search')}>
-              <Text style={{
-                fontSize: Theme.font.sm,
-                color: Theme.colors.primary,
-                fontFamily: Theme.font.familyMedium,
-              }}>
-                Бүгд →
+              <Text
+                style={{
+                  fontSize: Theme.font.sm,
+                  color: Theme.colors.primary,
+                  fontFamily: Theme.font.familyMedium,
+                }}
+              >
+                Бүгд
               </Text>
             </Pressable>
           </View>
 
-          {isLoading ? (
+          {todayLoading ? (
             <View style={{ alignItems: 'center', paddingVertical: 40 }}>
               <ActivityIndicator color={Theme.colors.primary} />
             </View>
-          ) : (
+          ) : primaryRecipes.length > 0 ? (
             <FlatList
               horizontal
-              data={todaysRecipes ?? []}
+              data={primaryRecipes}
               keyExtractor={(item) => item.id}
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{
@@ -185,16 +265,10 @@ export default function HomeScreen() {
                 gap: Theme.space.md,
               }}
               renderItem={({ item }) => <RecipeCardCompact recipe={item} />}
-              ListEmptyComponent={
-                <Text style={{ color: Theme.colors.textMuted, paddingVertical: 40 }}>
-                  Жор олдсонгүй
-                </Text>
-              }
             />
-          )}
+          ) : null}
         </View>
 
-        {/* AI ASSISTANT BANNER */}
         <View style={{ paddingHorizontal: Theme.space.xl, marginBottom: Theme.space.xl }}>
           <Pressable
             onPress={() => router.push('/chat')}
@@ -215,30 +289,36 @@ export default function HomeScreen() {
               opacity: pressed ? 0.95 : 1,
             })}
           >
-            <View style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              backgroundColor: Theme.colors.primaryLight,
-              justifyContent: 'center',
-              alignItems: 'center',
-              marginRight: Theme.space.md,
-            }}>
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                backgroundColor: Theme.colors.primaryLight,
+                justifyContent: 'center',
+                alignItems: 'center',
+                marginRight: Theme.space.md,
+              }}
+            >
               <Ionicons name="sparkles" size={22} color={Theme.colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{
-                fontSize: Theme.font.base,
-                fontFamily: Theme.font.familyMedium,
-                color: Theme.colors.text,
-                marginBottom: 2,
-              }}>
+              <Text
+                style={{
+                  fontSize: Theme.font.base,
+                  fontFamily: Theme.font.familyMedium,
+                  color: Theme.colors.text,
+                  marginBottom: 2,
+                }}
+              >
                 AI зөвлөгч
               </Text>
-              <Text style={{
-                fontSize: Theme.font.sm,
-                color: Theme.colors.textSecondary,
-              }}>
+              <Text
+                style={{
+                  fontSize: Theme.font.sm,
+                  color: Theme.colors.textSecondary,
+                }}
+              >
                 Хоолны асуултаа асуу
               </Text>
             </View>
@@ -246,16 +326,69 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        {/* LATEST RECIPES */}
-        {latestRecipes && latestRecipes.length > 0 && (
-          <View style={{ marginBottom: Theme.space.xl }}>
-            <Text style={{
+        <View style={{ paddingHorizontal: Theme.space.xl, marginBottom: Theme.space.xl }}>
+          <Text
+            style={{
               fontSize: Theme.font.lg,
               fontFamily: Theme.font.familyMedium,
               color: Theme.colors.text,
-              paddingHorizontal: Theme.space.xl,
               marginBottom: Theme.space.md,
-            }}>
+            }}
+          >
+            Үндсэн ангилал
+          </Text>
+
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Theme.space.sm }}>
+            {CATEGORY_ITEMS.map((category) => (
+              <Pressable
+                key={category.id}
+                onPress={() =>
+                  router.push({
+                    pathname: '/(tabs)/search',
+                    params: { category: category.id },
+                  })
+                }
+                style={({ pressed }) => ({
+                  backgroundColor: pressed ? Theme.colors.primaryLight : Theme.colors.surface,
+                  borderRadius: Theme.radius.lg,
+                  borderWidth: 0.5,
+                  borderColor: Theme.colors.borderLight,
+                  width: '23.5%',
+                  aspectRatio: 1,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  padding: 8,
+                })}
+              >
+                <Text style={{ fontSize: 24, marginBottom: 4 }}>{category.emoji}</Text>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={{
+                    fontSize: Theme.font.xs,
+                    color: Theme.colors.text,
+                    fontFamily: Theme.font.familyMedium,
+                    textAlign: 'center',
+                  }}
+                >
+                  {category.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        {latestRecipes && latestRecipes.length > 0 ? (
+          <View style={{ marginBottom: Theme.space.xl }}>
+            <Text
+              style={{
+                fontSize: Theme.font.lg,
+                fontFamily: Theme.font.familyMedium,
+                color: Theme.colors.text,
+                paddingHorizontal: Theme.space.xl,
+                marginBottom: Theme.space.md,
+              }}
+            >
               Шинэ жорууд
             </Text>
             <FlatList
@@ -270,7 +403,53 @@ export default function HomeScreen() {
               renderItem={({ item }) => <RecipeCardCompact recipe={item} />}
             />
           </View>
-        )}
+        ) : null}
+
+        {discoverRecipes && discoverRecipes.length > 0 ? (
+          <View style={{ marginBottom: Theme.space.xl }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                paddingHorizontal: Theme.space.xl,
+                marginBottom: Theme.space.md,
+              }}
+            >
+              <View>
+                <Text
+                  style={{
+                    fontSize: Theme.font.lg,
+                    fontFamily: Theme.font.familyMedium,
+                    color: Theme.colors.text,
+                  }}
+                >
+                  Чамд тохирох
+                </Text>
+                <Text
+                  style={{
+                    fontSize: Theme.font.xs,
+                    color: Theme.colors.textMuted,
+                    marginTop: 2,
+                  }}
+                >
+                  AI-аас санал болгож буй
+                </Text>
+              </View>
+            </View>
+            <FlatList
+              horizontal
+              data={discoverRecipes}
+              keyExtractor={(item) => item.id}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{
+                paddingHorizontal: Theme.space.xl,
+                gap: Theme.space.md,
+              }}
+              renderItem={({ item }) => <RecipeCardCompact recipe={item} />}
+            />
+          </View>
+        ) : null}
 
         <View style={{ height: Theme.space.xxxl }} />
       </ScrollView>

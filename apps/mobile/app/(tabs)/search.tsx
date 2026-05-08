@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import {
   ActivityIndicator,
@@ -13,10 +14,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { RecipeCardLarge } from '@/components/RecipeCardLarge'
-import { Card } from '@/components/ui/Card'
+import { Badge } from '@/components/ui/Badge'
 import api from '@/lib/api'
 import { Theme } from '@/lib/theme'
 import type { SearchRecipeResult } from '@/hooks/useSemanticSearch'
+import type { Recipe } from '@/lib/types'
 
 const SUGGESTED_QUERIES = [
   'Хурдан өглөөний хоол',
@@ -24,65 +26,149 @@ const SUGGESTED_QUERIES = [
   'Илчлэг бага оройн хоол',
   'Уураг ихтэй фитнес',
   'Чихрийн шижинд тохирох',
-  'Vegan ургамлын хоол',
   'Зуны хөнгөн салат',
-  'Уламжлалт Монгол',
 ]
+
+const CATEGORIES = [
+  { id: 'breakfast', label: 'Өглөөний', emoji: '🥐' },
+  { id: 'lunch', label: 'Өдрийн', emoji: '🍽️' },
+  { id: 'dinner', label: 'Оройн', emoji: '🌙' },
+  { id: 'snack', label: 'Зууш', emoji: '🥨' },
+  { id: 'fitness', label: 'Фитнес', emoji: '💪' },
+  { id: 'vegan', label: 'Vegan', emoji: '🥕' },
+  { id: 'vegetarian', label: 'Цагаан', emoji: '🥗' },
+  { id: 'kids', label: 'Хүүхэд', emoji: '👶' },
+  { id: 'world', label: 'Дэлхий', emoji: '🌍' },
+  { id: 'mongol', label: 'Монгол', emoji: '🥟' },
+]
+
+type RecipesResponse = {
+  recipes?: Recipe[]
+  data?: Recipe[]
+}
 
 type SearchResponse = {
   recipes?: SearchRecipeResult[]
 }
 
+type DisplayRecipe = Recipe | SearchRecipeResult
+
+function getRecipes(response: RecipesResponse): Recipe[] {
+  return response.recipes ?? response.data ?? []
+}
+
+function getCategoryLabel(categoryId: string | null): string {
+  return CATEGORIES.find((category) => category.id === categoryId)?.label ?? 'Ангиллын'
+}
+
 export default function SearchScreen() {
+  const params = useLocalSearchParams<{ category?: string }>()
+
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [results, setResults] = useState<SearchRecipeResult[]>([])
-  const [hasSearched, setHasSearched] = useState(false)
+  const [activeCategory, setActiveCategory] = useState<string | null>(params.category ?? null)
+  const [aiResults, setAiResults] = useState<SearchRecipeResult[]>([])
+  const [hasAiSearched, setHasAiSearched] = useState(false)
 
-  const { mutate, isPending, isError } = useMutation({
-    mutationFn: async (q: string) => {
-      const res = await api.post<SearchResponse>('/api/ai/search', {
-        query: q,
-        limit: 10,
-      })
-      return res.data.recipes ?? []
-    },
-    onSuccess: (data) => {
-      setResults(data)
-      setHasSearched(true)
-    },
-  })
+  useEffect(() => {
+    if (params.category) {
+      setActiveCategory(params.category)
+      setQuery('')
+      setDebouncedQuery('')
+      setAiResults([])
+      setHasAiSearched(false)
+    }
+  }, [params.category])
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query.trim()), 500)
     return () => clearTimeout(timer)
   }, [query])
 
+  const {
+    data: categoryRecipes,
+    isLoading: categoryLoading,
+    isError: categoryError,
+  } = useQuery({
+    queryKey: ['category-recipes', activeCategory],
+    queryFn: async () => {
+      if (!activeCategory) return []
+      const res = await api.get<RecipesResponse>('/api/recipes', {
+        params: { category: activeCategory, limit: 20, fallback: false },
+      })
+      return getRecipes(res.data)
+    },
+    enabled: !!activeCategory && !hasAiSearched,
+  })
+
+  const {
+    mutate: runAiSearch,
+    isPending: aiLoading,
+    isError: aiError,
+  } = useMutation({
+    mutationFn: async (searchText: string) => {
+      const res = await api.post<SearchResponse>('/api/ai/search', {
+        query: searchText,
+        limit: 10,
+      })
+      return res.data.recipes ?? []
+    },
+    onSuccess: (data) => {
+      setAiResults(data)
+      setHasAiSearched(true)
+    },
+  })
+
   useEffect(() => {
     if (debouncedQuery.length >= 2) {
-      mutate(debouncedQuery)
+      setActiveCategory(null)
+      runAiSearch(debouncedQuery)
+    } else if (debouncedQuery.length === 0) {
+      setAiResults([])
+      setHasAiSearched(false)
     }
-  }, [debouncedQuery, mutate])
+  }, [debouncedQuery, runAiSearch])
 
   function handleQueryChange(text: string) {
     setQuery(text)
-    if (text.trim().length === 0) {
-      setResults([])
-      setHasSearched(false)
-    }
   }
 
   function handleSuggestedTap(text: string) {
     setQuery(text)
+    setActiveCategory(null)
     Keyboard.dismiss()
   }
 
-  function clearQuery() {
+  function handleCategoryTap(categoryId: string) {
+    if (activeCategory === categoryId) {
+      setActiveCategory(null)
+    } else {
+      setActiveCategory(categoryId)
+    }
     setQuery('')
     setDebouncedQuery('')
-    setResults([])
-    setHasSearched(false)
+    setAiResults([])
+    setHasAiSearched(false)
+    Keyboard.dismiss()
   }
+
+  function clearAll() {
+    setQuery('')
+    setDebouncedQuery('')
+    setActiveCategory(null)
+    setAiResults([])
+    setHasAiSearched(false)
+  }
+
+  const displayRecipes: DisplayRecipe[] = hasAiSearched
+    ? aiResults
+    : activeCategory
+      ? categoryRecipes ?? []
+      : []
+  const isLoading = aiLoading || (!!activeCategory && categoryLoading)
+  const hasError = aiError || categoryError
+  const showInitial = !hasAiSearched && !activeCategory
+  const loadingText = query.length > 0 ? 'AI шинжилж байна...' : 'Жор татаж байна...'
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Theme.colors.bg }} edges={['top']}>
@@ -93,6 +179,7 @@ export default function SearchScreen() {
             fontFamily: Theme.font.familyMedium,
             color: Theme.colors.text,
             marginBottom: 6,
+            letterSpacing: 0,
           }}
         >
           Жор хайх
@@ -104,39 +191,42 @@ export default function SearchScreen() {
             marginBottom: Theme.space.lg,
           }}
         >
-          Жорын нэр мэдэхгүй ч хүссэнээ ол
+          AI хайлт эсвэл ангилалаар үзэх
         </Text>
 
-        <Card
-          padding={0}
+        <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
+            backgroundColor: Theme.colors.surface,
+            borderRadius: Theme.radius.lg,
+            borderWidth: 0.5,
+            borderColor: Theme.colors.borderLight,
             paddingHorizontal: Theme.space.md,
             height: 48,
           }}
         >
-          <Ionicons name="search-outline" size={20} color={Theme.colors.textMuted} />
+          <Ionicons name="sparkles" size={18} color={Theme.colors.primary} />
           <TextInput
             value={query}
             onChangeText={handleQueryChange}
-            placeholder="Юу идэх хүсэж байна?"
+            placeholder="AI-аар хайх: хүүхдэд тохирох амттай"
             placeholderTextColor={Theme.colors.textMuted}
             style={{
               flex: 1,
-              fontSize: Theme.font.base,
+              fontSize: Theme.font.sm,
               color: Theme.colors.text,
               fontFamily: Theme.font.family,
               marginLeft: 10,
             }}
             returnKeyType="search"
           />
-          {query.length > 0 ? (
-            <Pressable onPress={clearQuery} hitSlop={8}>
+          {query.length > 0 || activeCategory ? (
+            <Pressable onPress={clearAll} hitSlop={8}>
               <Ionicons name="close-circle" size={20} color={Theme.colors.textMuted} />
             </Pressable>
           ) : null}
-        </Card>
+        </View>
       </View>
 
       <ScrollView
@@ -144,17 +234,74 @@ export default function SearchScreen() {
         showsVerticalScrollIndicator={false}
         style={{ flex: 1, marginTop: Theme.space.lg }}
       >
-        {!hasSearched && !isPending ? (
-          <View style={{ paddingHorizontal: Theme.space.xl }}>
+        <View style={{ marginBottom: Theme.space.lg }}>
+          <Text
+            style={{
+              fontSize: Theme.font.xs,
+              color: Theme.colors.textMuted,
+              textTransform: 'uppercase',
+              letterSpacing: 0,
+              paddingHorizontal: Theme.space.xl,
+              marginBottom: Theme.space.sm,
+            }}
+          >
+            Ангилал
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{
+              paddingHorizontal: Theme.space.xl,
+              gap: Theme.space.sm,
+            }}
+          >
+            {CATEGORIES.map((category) => {
+              const isActive = activeCategory === category.id
+              return (
+                <Pressable
+                  key={category.id}
+                  onPress={() => handleCategoryTap(category.id)}
+                  style={({ pressed }) => ({
+                    backgroundColor: isActive ? Theme.colors.primary : Theme.colors.surface,
+                    borderRadius: Theme.radius.full,
+                    paddingHorizontal: Theme.space.md,
+                    paddingVertical: 8,
+                    borderWidth: 0.5,
+                    borderColor: isActive ? Theme.colors.primary : Theme.colors.borderLight,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    opacity: pressed ? 0.9 : 1,
+                  })}
+                >
+                  <Text style={{ fontSize: 16 }}>{category.emoji}</Text>
+                  <Text
+                    style={{
+                      fontSize: Theme.font.sm,
+                      color: isActive ? Theme.colors.textInverse : Theme.colors.text,
+                      fontFamily: Theme.font.familyMedium,
+                    }}
+                  >
+                    {category.label}
+                  </Text>
+                </Pressable>
+              )
+            })}
+          </ScrollView>
+        </View>
+
+        {showInitial ? (
+          <View style={{ paddingHorizontal: Theme.space.xl, marginBottom: Theme.space.lg }}>
             <Text
               style={{
                 fontSize: Theme.font.xs,
                 color: Theme.colors.textMuted,
                 textTransform: 'uppercase',
-                marginBottom: Theme.space.md,
+                letterSpacing: 0,
+                marginBottom: Theme.space.sm,
               }}
             >
-              Жишээ хайлт
+              AI-аар хайх жишээ
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {SUGGESTED_QUERIES.map((suggestion) => (
@@ -168,8 +315,12 @@ export default function SearchScreen() {
                     paddingVertical: 8,
                     borderWidth: 0.5,
                     borderColor: Theme.colors.borderLight,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
                   })}
                 >
+                  <Ionicons name="sparkles" size={12} color={Theme.colors.primary} />
                   <Text style={{ fontSize: Theme.font.sm, color: Theme.colors.text }}>
                     {suggestion}
                   </Text>
@@ -179,7 +330,7 @@ export default function SearchScreen() {
           </View>
         ) : null}
 
-        {isPending ? (
+        {isLoading ? (
           <View style={{ alignItems: 'center', paddingVertical: 40 }}>
             <ActivityIndicator color={Theme.colors.primary} />
             <Text
@@ -189,14 +340,22 @@ export default function SearchScreen() {
                 marginTop: 12,
               }}
             >
-              AI шинжилж байна...
+              {loadingText}
             </Text>
           </View>
         ) : null}
 
-        {isError ? (
+        {hasError && !isLoading ? (
           <View style={{ paddingHorizontal: Theme.space.xl }}>
-            <Card variant="outlined" style={{ backgroundColor: '#FEF2F2' }}>
+            <View
+              style={{
+                borderRadius: Theme.radius.lg,
+                backgroundColor: '#FEF2F2',
+                borderWidth: 0.5,
+                borderColor: '#FECACA',
+                padding: Theme.space.lg,
+              }}
+            >
               <Text
                 style={{
                   fontSize: Theme.font.base,
@@ -207,50 +366,76 @@ export default function SearchScreen() {
               >
                 Хайлт хийхэд алдаа гарлаа
               </Text>
-              <Text style={{ fontSize: Theme.font.sm, color: '#991B1B' }}>
+              <Text style={{ fontSize: Theme.font.sm, color: '#991B1B', lineHeight: 20 }}>
                 Интернэт эсвэл серверийн холболтоо шалгаад дахин оролдоно уу.
               </Text>
-            </Card>
+            </View>
           </View>
         ) : null}
 
-        {hasSearched && !isPending ? (
+        {!isLoading && !hasError && !showInitial ? (
           <View style={{ paddingHorizontal: Theme.space.xl }}>
-            {results.length > 0 ? (
-              <>
+            {hasAiSearched ? (
+              <View style={{ marginBottom: Theme.space.md }}>
+                <Badge label={`${displayRecipes.length} жор`} variant="info" size="md" />
+              </View>
+            ) : null}
+
+            {activeCategory && !hasAiSearched ? (
+              <View style={{ marginBottom: Theme.space.md }}>
+                <Text
+                  style={{
+                    fontSize: Theme.font.lg,
+                    fontFamily: Theme.font.familyMedium,
+                    color: Theme.colors.text,
+                  }}
+                >
+                  {getCategoryLabel(activeCategory)} жор
+                </Text>
                 <Text
                   style={{
                     fontSize: Theme.font.sm,
-                    color: Theme.colors.textSecondary,
-                    marginBottom: Theme.space.md,
+                    color: Theme.colors.textMuted,
+                    marginTop: 2,
                   }}
                 >
-                  {results.length} жор олдлоо
+                  {displayRecipes.length} жор
                 </Text>
-                <View style={{ gap: Theme.space.md }}>
-                  {results.map((recipe) => (
-                    <RecipeCardLarge key={recipe.id} recipe={recipe} />
-                  ))}
-                </View>
-              </>
+              </View>
+            ) : null}
+
+            {displayRecipes.length > 0 ? (
+              <View style={{ gap: Theme.space.md }}>
+                {displayRecipes.map((recipe) => (
+                  <RecipeCardLarge key={recipe.id} recipe={recipe} />
+                ))}
+              </View>
             ) : (
-              <Card style={{ alignItems: 'center', paddingVertical: 48 }}>
-                <Ionicons name="search-outline" size={40} color={Theme.colors.textMuted} />
+              <View style={{ alignItems: 'center', paddingVertical: 60 }}>
+                <Text style={{ fontSize: 40, marginBottom: 12 }}>🔍</Text>
                 <Text
                   style={{
                     fontSize: Theme.font.base,
                     color: Theme.colors.text,
                     fontFamily: Theme.font.familyMedium,
-                    marginTop: Theme.space.md,
                     marginBottom: 4,
                   }}
                 >
-                  Илрэц олдсонгүй
+                  Илэрц олдсонгүй
                 </Text>
-                <Text style={{ fontSize: Theme.font.sm, color: Theme.colors.textMuted }}>
-                  Өөр үг хэрэглэж үзнэ үү
+                <Text
+                  style={{
+                    fontSize: Theme.font.sm,
+                    color: Theme.colors.textMuted,
+                    textAlign: 'center',
+                    lineHeight: 20,
+                  }}
+                >
+                  {hasAiSearched
+                    ? 'Өөр үг хэрэглэж үзнэ үү'
+                    : 'Энэ ангилалд жор байхгүй байна'}
                 </Text>
-              </Card>
+              </View>
             )}
           </View>
         ) : null}
