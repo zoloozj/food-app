@@ -9,21 +9,33 @@ import {
   TextInput,
   View,
 } from 'react-native'
+import { useRouter } from 'expo-router'
 
 import { supabase } from '../../lib/supabase'
 
 export default function LoginScreen() {
+  const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
   async function handleSubmit() {
+    const normalizedEmail = email.trim().toLowerCase()
+
+    if (!normalizedEmail || !password) {
+      setError('Имэйл болон нууц үгээ оруулна уу')
+      return
+    }
+
     setLoading(true)
     setError('')
 
     try {
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password,
+      })
 
       if (signInError) {
         setError('Имэйл эсвэл нууц үг буруу байна')
@@ -67,6 +79,12 @@ export default function LoginScreen() {
           <Pressable disabled={loading} onPress={handleSubmit} style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
             {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>Нэвтрэх</Text>}
           </Pressable>
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Бүртгэлгүй юу?</Text>
+            <Pressable onPress={() => router.push('/(auth)/signup')}>
+              <Text style={styles.footerLink}>Бүртгүүлэх</Text>
+            </Pressable>
+          </View>
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -149,5 +167,21 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+  },
+  footerText: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  footerLink: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#F97316',
   },
 })
