@@ -58,10 +58,19 @@ export default function SignupScreen() {
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: normalizedEmail,
         password,
+        options: {
+          emailRedirectTo: 'chefai://onboarding',
+        },
       })
 
       if (signUpError) {
         setError('Бүртгэл үүсгэхэд алдаа гарлаа. Имэйлээ шалгаад дахин оролдоно уу')
+        return
+      }
+
+      // Supabase давхардсан email-д алдаа буцааддаггүй — identities хоосон байна
+      if (data.user && data.user.identities?.length === 0) {
+        setError('Энэ имэйл хаяг аль хэдийн бүртгэлтэй байна')
         return
       }
 
