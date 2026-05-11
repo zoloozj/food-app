@@ -52,9 +52,9 @@ export default function PrivacyScreen() {
             color: Theme.colors.primary,
             textDecorationLine: 'underline',
           }}
-          onPress={() => void Linking.openURL('https://togoo.app/privacy')}
+          onPress={() => void Linking.openURL('https://food-app-aclb.vercel.app/privacy')}
         >
-          togoo.app/privacy
+          food-app-aclb.vercel.app/privacy
         </Text>
       </ScrollView>
     </SafeAreaView>

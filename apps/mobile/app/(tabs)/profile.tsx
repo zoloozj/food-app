@@ -69,11 +69,9 @@ export default function ProfileScreen() {
 
   const performSignOut = async () => {
     try {
-      console.log('Signing out...')
       const { error } = await supabase.auth.signOut()
 
       if (error) {
-        console.error('Sign out error:', error)
         showSignOutError()
         return
       }
@@ -81,8 +79,7 @@ export default function ProfileScreen() {
       clear()
       queryClient.clear()
       router.replace('/(auth)/login')
-    } catch (error) {
-      console.error('Unexpected sign out error:', error)
+    } catch {
       showSignOutError()
     }
   }

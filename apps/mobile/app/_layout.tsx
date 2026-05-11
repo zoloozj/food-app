@@ -54,7 +54,6 @@ function AuthGuard() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log('Auth event:', event)
       if (event === 'SIGNED_OUT' || !session) {
         queryClient.clear()
         if (segmentRef.current !== '(auth)') router.replace('/(auth)/login')

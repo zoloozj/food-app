@@ -45,7 +45,7 @@ function getChatEndpoint(): string {
     typeof api.defaults.baseURL === 'string' ? api.defaults.baseURL.replace(/\/$/, '') : ''
 
   if (baseURL) return `${baseURL}/api/ai/chat`
-  if (Platform.OS === 'web') return 'http://localhost:3000/api/ai/chat'
+  if (Platform.OS === 'web') return '/api/ai/chat'
   return '/api/ai/chat'
 }
 

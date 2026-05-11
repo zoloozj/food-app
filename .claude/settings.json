@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Path \"C:\\\\Users\\\\zoljargal.b\\\\Desktop\\\\food-app\\\\apps\\\\mobile\\\\app\\\\\" -Recurse -File | Select-Object FullName | Sort-Object FullName)"
+    ]
+  }
+}
