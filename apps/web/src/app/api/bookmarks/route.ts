@@ -44,7 +44,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "recipe_id шаардлагатай" }, { status: 400 });
   }
 
-  const { data, error } = await supabase
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any)
     .from("bookmarks")
     .upsert(
       { user_id: user.id, recipe_id, collection, notes: notes ?? null },

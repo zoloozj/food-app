@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   const counts = (data ?? []).reduce<Record<string, number>>((acc, row) => {
-    const key = row.collection as string;
+    const key = (row as { collection: string }).collection;
     acc[key] = (acc[key] ?? 0) + 1;
     return acc;
   }, {});

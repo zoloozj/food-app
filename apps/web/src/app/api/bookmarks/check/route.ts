@@ -26,7 +26,9 @@ export async function GET(req: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const bookmarked_ids = (data ?? []).map((row) => row.recipe_id as string);
+  const bookmarked_ids = (data ?? []).map(
+    (row) => (row as { recipe_id: string }).recipe_id,
+  );
 
   return NextResponse.json({ bookmarked_ids });
 }
