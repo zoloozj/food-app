@@ -2,16 +2,19 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  StyleSheet,
+  ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { supabase } from '../../lib/supabase'
+import { Theme } from '../../lib/theme'
 
 function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
@@ -77,159 +80,186 @@ export default function SignupScreen() {
     }
   }
 
-  return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
-      <View style={styles.card}>
-        <View style={styles.logo}>
-          <Text style={styles.logoText}>🍽️</Text>
-        </View>
-        <Text style={styles.title}>Бүртгүүлэх</Text>
-        <Text style={styles.subtitle}>Имэйл хаягаар шинэ бүртгэл үүсгэнэ</Text>
-
-        <View style={styles.form}>
-          <TextInput
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            onChangeText={setEmail}
-            placeholder="Имэйл"
-            placeholderTextColor="#9CA3AF"
-            style={styles.input}
-            value={email}
-          />
-          <TextInput
-            autoComplete="new-password"
-            onChangeText={setPassword}
-            placeholder="Нууц үг"
-            placeholderTextColor="#9CA3AF"
-            secureTextEntry
-            style={styles.input}
-            value={password}
-          />
-          <TextInput
-            autoComplete="new-password"
-            onChangeText={setConfirmPassword}
-            placeholder="Нууц үг давтах"
-            placeholderTextColor="#9CA3AF"
-            secureTextEntry
-            style={styles.input}
-            value={confirmPassword}
-          />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          {success ? <Text style={styles.success}>{success}</Text> : null}
-          <Pressable disabled={loading} onPress={handleSubmit} style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
-            {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>Бүртгэл үүсгэх</Text>}
-          </Pressable>
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Бүртгэлтэй юу?</Text>
-            <Pressable onPress={() => router.replace('/(auth)/login')}>
-              <Text style={styles.footerLink}>Нэвтрэх</Text>
-            </Pressable>
-          </View>
-        </View>
-      </View>
-    </KeyboardAvoidingView>
-  )
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFF7ED',
-    padding: 24,
-  },
-  card: {
-    width: '100%',
-    maxWidth: 420,
-    alignItems: 'center',
-    borderRadius: 28,
-    backgroundColor: '#FFFFFF',
-    padding: 28,
-    shadowColor: '#9A3412',
-    shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.14,
-    shadowRadius: 28,
-    elevation: 8,
-  },
-  logo: {
-    width: 96,
-    height: 96,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 48,
-    backgroundColor: '#F97316',
-  },
-  logoText: {
-    fontSize: 48,
-  },
-  title: {
-    marginTop: 22,
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#111827',
-  },
-  subtitle: {
-    marginTop: 8,
-    fontSize: 15,
-    color: '#6B7280',
-    textAlign: 'center',
-  },
-  form: {
-    width: '100%',
-    marginTop: 32,
-    gap: 14,
-  },
-  input: {
+  const inputStyle = {
     height: 52,
     borderWidth: 1,
-    borderColor: '#FED7AA',
-    borderRadius: 16,
-    backgroundColor: '#FFFBF7',
-    paddingHorizontal: 16,
-    fontSize: 16,
-    color: '#111827',
-  },
-  error: {
-    color: '#DC2626',
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  success: {
-    color: '#047857',
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  button: {
-    height: 54,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 18,
-    backgroundColor: '#F97316',
-  },
-  buttonPressed: {
-    opacity: 0.82,
-  },
-  buttonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
-  },
-  footerText: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  footerLink: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#F97316',
-  },
-})
+    borderColor: error ? Theme.colors.danger : Theme.colors.border,
+    borderRadius: Theme.radius.lg,
+    backgroundColor: Theme.colors.surface,
+    paddingHorizontal: Theme.space.lg,
+    fontSize: Theme.font.base,
+    color: Theme.colors.text,
+  }
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: Theme.colors.bg }}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'center',
+            paddingHorizontal: Theme.space.xl,
+            paddingVertical: Theme.space.xxxl,
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Logo */}
+          <View style={{ alignItems: 'center', marginBottom: Theme.space.xxxl }}>
+            <View
+              style={{
+                width: 88,
+                height: 88,
+                borderRadius: Theme.radius.xl,
+                backgroundColor: Theme.colors.primaryLight,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: Theme.space.lg,
+                ...Theme.shadow.md,
+              }}
+            >
+              <Image
+                source={require('../../assets/icon.png')}
+                style={{ width: 64, height: 64, borderRadius: Theme.radius.lg }}
+              />
+            </View>
+            <Text
+              style={{
+                fontSize: Theme.font.xxl,
+                fontFamily: Theme.font.familySemibold,
+                color: Theme.colors.text,
+                marginBottom: Theme.space.xs,
+              }}
+            >
+              Бүртгүүлэх
+            </Text>
+            <Text
+              style={{
+                fontSize: Theme.font.base,
+                color: Theme.colors.textSecondary,
+              }}
+            >
+              Имэйл хаягаар шинэ бүртгэл үүсгэнэ
+            </Text>
+          </View>
+
+          {/* Form */}
+          <View style={{ gap: Theme.space.md }}>
+            <TextInput
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              onChangeText={setEmail}
+              placeholder="Имэйл"
+              placeholderTextColor={Theme.colors.textMuted}
+              style={inputStyle}
+              value={email}
+            />
+            <TextInput
+              autoComplete="new-password"
+              onChangeText={setPassword}
+              placeholder="Нууц үг (8+ тэмдэгт)"
+              placeholderTextColor={Theme.colors.textMuted}
+              secureTextEntry
+              style={inputStyle}
+              value={password}
+            />
+            <TextInput
+              autoComplete="new-password"
+              onChangeText={setConfirmPassword}
+              onSubmitEditing={handleSubmit}
+              placeholder="Нууц үг давтах"
+              placeholderTextColor={Theme.colors.textMuted}
+              returnKeyType="done"
+              secureTextEntry
+              style={inputStyle}
+              value={confirmPassword}
+            />
+
+            {error ? (
+              <Text style={{ color: Theme.colors.danger, fontSize: Theme.font.sm }}>
+                {error}
+              </Text>
+            ) : null}
+
+            {success ? (
+              <View
+                style={{
+                  backgroundColor: Theme.colors.primaryLight,
+                  borderRadius: Theme.radius.md,
+                  padding: Theme.space.md,
+                }}
+              >
+                <Text
+                  style={{
+                    color: Theme.colors.primaryDark,
+                    fontSize: Theme.font.sm,
+                    lineHeight: 20,
+                  }}
+                >
+                  {success}
+                </Text>
+              </View>
+            ) : null}
+
+            <Pressable
+              disabled={loading}
+              onPress={handleSubmit}
+              style={({ pressed }) => ({
+                height: 52,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: Theme.radius.lg,
+                backgroundColor: pressed ? Theme.colors.primaryDark : Theme.colors.primary,
+                marginTop: Theme.space.sm,
+                opacity: loading ? 0.7 : 1,
+              })}
+            >
+              {loading ? (
+                <ActivityIndicator color={Theme.colors.textInverse} />
+              ) : (
+                <Text
+                  style={{
+                    fontSize: Theme.font.base,
+                    fontFamily: Theme.font.familySemibold,
+                    color: Theme.colors.textInverse,
+                  }}
+                >
+                  Бүртгэл үүсгэх
+                </Text>
+              )}
+            </Pressable>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'center',
+                alignItems: 'center',
+                gap: Theme.space.xs,
+                marginTop: Theme.space.sm,
+              }}
+            >
+              <Text style={{ fontSize: Theme.font.sm, color: Theme.colors.textSecondary }}>
+                Бүртгэлтэй юу?
+              </Text>
+              <Pressable onPress={() => router.replace('/(auth)/login')}>
+                <Text
+                  style={{
+                    fontSize: Theme.font.sm,
+                    fontFamily: Theme.font.familySemibold,
+                    color: Theme.colors.primary,
+                  }}
+                >
+                  Нэвтрэх
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  )
+}
