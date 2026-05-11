@@ -3,6 +3,7 @@
 //
 // SET SECRETS:
 // supabase secrets set OPENAI_API_KEY=sk-...
+// supabase secrets set FUNCTION_SECRET=$(openssl rand -hex 32)
 //
 // TEST:
 // supabase functions invoke generate-embedding --body '{"recipe_id":"your-uuid"}'
@@ -10,8 +11,11 @@
 // TRIGGER SQL (run in SQL editor after deploy):
 // ALTER DATABASE postgres SET app.supabase_url = 'https://YOUR_PROJECT.supabase.co';
 // ALTER DATABASE postgres SET app.supabase_anon_key = 'YOUR_ANON_KEY';
+// ALTER DATABASE postgres SET app.function_secret = '<your_secret>';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const FUNCTION_SECRET = Deno.env.get("FUNCTION_SECRET")!
 
 type RecipeEmbeddingSource = {
   name_mn: string;
@@ -43,6 +47,12 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
 }
 
 serve(async (req) => {
+  // Shared secret шалгах
+  const secret = req.headers.get("x-function-secret");
+  if (!FUNCTION_SECRET || secret !== FUNCTION_SECRET) {
+    return jsonResponse({ error: "Unauthorized" }, 401);
+  }
+
   if (req.method !== "POST") {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }

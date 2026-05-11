@@ -1,11 +1,11 @@
-import { NextResponse, type NextRequest } from "next/server";
+﻿import { NextResponse, type NextRequest } from "next/server";
 
-import { getClaudeClient } from "@/lib/claude/client";
+import { getOpenAIClient } from "@/lib/claude/client";
 import type { GeneratedRecipe, RecipeCategory } from "@/types/generator";
 
 import { createApiSupabaseClient, getAuthenticatedUser } from "../../_supabase";
 
-const GENERATE_MODEL = "gpt-5.4";
+const GENERATE_MODEL = "gpt-5.5";
 const GENERATE_MAX_TOKENS = 16000;
 
 const systemPrompt = `Чи 20 жил туршлагатай олон улсын хоолны мэргэжилтэн юм. Дэлхийн бүх төрлийн хоолны бодит жорыг web хайлт хийж дэлгэрэнгүй, амтлаг, бодит хэлбэрээр Монгол хэлнээ үзүүлнэ.
@@ -373,7 +373,7 @@ suitable_for массивд бүх сонгосон категориудыг з�
 Зөвхөн JSON буцаа, өөр текст бичихгүй.`;
 
   try {
-    const openai = getClaudeClient();
+    const openai = getOpenAIClient();
 
     const response = await openai.chat.completions.create({
       model: GENERATE_MODEL,

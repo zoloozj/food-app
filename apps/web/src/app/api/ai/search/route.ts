@@ -1,7 +1,9 @@
-import { NextResponse, type NextRequest } from "next/server";
+﻿import { NextResponse, type NextRequest } from "next/server";
 
-import { CLAUDE_MODEL, getClaudeClient } from "@/lib/claude/client";
+import { OPENAI_MODEL, getOpenAIClient } from "@/lib/claude/client";
 import type { Difficulty, MealType, Recipe } from "@/types/database";
+
+import { checkRateLimit, logAiRequest, rateLimitErrorResponse } from "@/lib/utils/rate-limit";
 
 import { createApiSupabaseClient, getAuthenticatedUser } from "../../_supabase";
 
@@ -78,10 +80,10 @@ async function buildReasons(
 
   const reasonMap = new Map<string, string>();
   try {
-    const openai = getClaudeClient();
+    const openai = getOpenAIClient();
     const list = top.map((r, i) => `${i + 1}. ${r.name_mn} (${r.calories}ккал)`).join("\n");
     const response = await openai.chat.completions.create({
-      model: CLAUDE_MODEL,
+      model: OPENAI_MODEL,
       max_completion_tokens: 300,
       messages: [
         {
@@ -124,6 +126,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Нэвтрэх шаардлагатай" }, { status: 401 });
   }
 
+  const limit = await checkRateLimit(user.id, "/api/ai/search");
+  if (!limit.allowed) {
+    return rateLimitErrorResponse(limit);
+  }
+
   let body: SearchRequestBody;
   try {
     body = (await request.json()) as SearchRequestBody;
@@ -136,14 +143,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Хайлтын үг оруулна уу" }, { status: 400 });
   }
 
-  // ── Determine limit by subscription tier ──────────────────────────────────
-  const { data: profile } = await supabase
-    .from("user_profiles")
-    .select("subscription_tier")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  const isPro = profile?.subscription_tier === "pro" || profile?.subscription_tier === "business";
+  const isPro = limit.isPro;
   const maxResults = isPro ? 10 : 3;
   const requestedLimit = normalizeLimit(body.limit, maxResults);
 
@@ -196,6 +196,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (!rpcResults || rpcResults.length === 0) {
+    await logAiRequest(user.id, "/api/ai/search");
     return NextResponse.json({ recipes: [], query, is_limited: false });
   }
 
@@ -241,6 +242,7 @@ export async function POST(request: NextRequest) {
     if (reason) recipe.reason = reason;
   }
 
+  await logAiRequest(user.id, "/api/ai/search");
   return NextResponse.json({
     recipes: results,
     query,

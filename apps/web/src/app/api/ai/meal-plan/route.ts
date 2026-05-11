@@ -1,11 +1,13 @@
-import { NextResponse, type NextRequest } from "next/server";
+﻿import { NextResponse, type NextRequest } from "next/server";
 
-import { CLAUDE_MAX_TOKENS, CLAUDE_MODEL, getClaudeClient } from "@/lib/claude/client";
+import { OPENAI_MAX_TOKENS, OPENAI_MODEL, getOpenAIClient } from "@/lib/claude/client";
 import { buildRecommendSystemPrompt, type UserContext } from "@/lib/claude/prompts";
 import type { MealPlan, MealType, Recipe, StoredPlanDay } from "@/types/database";
 
 import { createApiSupabaseClient, getAuthenticatedUser } from "../../_supabase";
-import { normalizeUserContext, safeLogAiRequest } from "../_utils";
+import { checkRateLimit, logAiRequest, rateLimitErrorResponse } from "@/lib/utils/rate-limit";
+
+import { normalizeUserContext } from "../_utils";
 
 type MealPlanRequestBody = {
   user: UserContext;
@@ -75,7 +77,7 @@ async function generateChunk(
   chunkDays: number,
   usedRecipeIds: string[],
 ): Promise<StoredPlanDay[]> {
-  const openai = getClaudeClient();
+  const openai = getOpenAIClient();
 
   const avoidNote =
     usedRecipeIds.length > 0
@@ -94,8 +96,8 @@ async function generateChunk(
     .join("\n");
 
   const response = await openai.chat.completions.create({
-    model: CLAUDE_MODEL,
-    max_completion_tokens: CLAUDE_MAX_TOKENS,
+    model: OPENAI_MODEL,
+    max_completion_tokens: OPENAI_MAX_TOKENS,
     messages: [
       { role: "system", content: systemPrompt },
       { role: "user", content: userMessage },
@@ -118,6 +120,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Нэвтрэх шаардлагатай" }, { status: 401 });
   }
 
+  const limit = await checkRateLimit(authUser.id, "/api/ai/meal-plan");
+  if (!limit.allowed) {
+    return rateLimitErrorResponse(limit);
+  }
+
   let body: Partial<MealPlanRequestBody>;
   try {
     body = (await request.json()) as Partial<MealPlanRequestBody>;
@@ -134,13 +141,9 @@ export async function POST(request: NextRequest) {
 
   const { data: profile } = await supabase
     .from("user_profiles")
-    .select("subscription_tier, goal")
+    .select("goal")
     .eq("id", authUser.id)
     .maybeSingle();
-
-  if (profile?.subscription_tier !== "pro") {
-    return NextResponse.json({ error: "Pro эрх шаардлагатай" }, { status: 403 });
-  }
 
   // ── Cache: return existing active plan unless force_regenerate ──────────────
   if (!body.force_regenerate) {
@@ -244,7 +247,6 @@ export async function POST(request: NextRequest) {
 
   await supabase.from("meal_plan_logs").insert(logRows);
 
-  await safeLogAiRequest(authUser.id, "/api/ai/meal-plan");
-
+  await logAiRequest(authUser.id, "/api/ai/meal-plan");
   return NextResponse.json({ meal_plan: savedPlan, cached: false });
 }

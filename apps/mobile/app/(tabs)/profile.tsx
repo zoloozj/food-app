@@ -242,8 +242,18 @@ export default function ProfileScreen() {
           <SettingsRow
             icon="information-circle-outline"
             label="Апп тухай"
-            value="v1.0.0"
+            value="Chef AI v1.0.0"
             onPress={() => router.push('/settings/about')}
+          />
+          <SettingsRow
+            icon="shield-checkmark-outline"
+            label="Нууцлалын бодлого"
+            onPress={() => router.push('/settings/privacy')}
+          />
+          <SettingsRow
+            icon="trash-outline"
+            label="Бүртгэл устгах"
+            onPress={() => router.push('/settings/account')}
             isLast
           />
         </SettingsSection>

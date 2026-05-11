@@ -1,18 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  async headers() {
-    return [
+  images: {
+    remotePatterns: [
       {
-        // Allow Expo web dev server to call the API
-        source: "/api/:path*",
-        headers: [
-          { key: "Access-Control-Allow-Origin", value: "http://localhost:8081" },
-          { key: "Access-Control-Allow-Methods", value: "GET,POST,PUT,PATCH,DELETE,OPTIONS" },
-          { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization" },
-        ],
+        protocol: "https",
+        hostname: "*.supabase.co",
+        pathname: "/storage/v1/object/public/**",
       },
-    ];
+    ],
   },
 };
 

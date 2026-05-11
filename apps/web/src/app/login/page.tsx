@@ -29,8 +29,8 @@ export default async function LoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-gray-950">🍽️ Монгол Хоол AI</h1>
-          <p className="mt-2 text-sm font-medium text-gray-500">Admin панел</p>
+          <h1 className="text-2xl font-semibold text-gray-900">🍽️ Chef AI</h1>
+          <p className="text-gray-500 mt-2 text-sm">Admin панел</p>
         </div>
       <Suspense fallback={<div className="text-center text-sm text-gray-500">Уншиж байна...</div>}>
         <LoginForm />

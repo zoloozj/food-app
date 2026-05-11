@@ -15,12 +15,13 @@ CREATE POLICY "Public can view recipe images"
   ON storage.objects FOR SELECT
   USING (bucket_id = 'recipe-images');
 
+-- is_admin() function 20260430_016_storage_fix migration-д тодорхойлогдсон
 DROP POLICY IF EXISTS "Admins can upload recipe images" ON storage.objects;
 CREATE POLICY "Admins can upload recipe images"
   ON storage.objects FOR INSERT
   WITH CHECK (
     bucket_id = 'recipe-images'
-    AND auth.role() = 'authenticated'
+    AND is_admin()
   );
 
 DROP POLICY IF EXISTS "Admins can update recipe images" ON storage.objects;
@@ -28,7 +29,7 @@ CREATE POLICY "Admins can update recipe images"
   ON storage.objects FOR UPDATE
   USING (
     bucket_id = 'recipe-images'
-    AND auth.role() = 'authenticated'
+    AND is_admin()
   );
 
 DROP POLICY IF EXISTS "Admins can delete recipe images" ON storage.objects;
@@ -36,5 +37,5 @@ CREATE POLICY "Admins can delete recipe images"
   ON storage.objects FOR DELETE
   USING (
     bucket_id = 'recipe-images'
-    AND auth.role() = 'authenticated'
+    AND is_admin()
   );

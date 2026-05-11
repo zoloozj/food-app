@@ -1,11 +1,11 @@
 import OpenAI from "openai";
 
-export const CLAUDE_MODEL = "gpt-5.4-mini";
-export const CLAUDE_MAX_TOKENS = 1000;
+export const OPENAI_MODEL = "gpt-5.4-mini";
+export const OPENAI_MAX_TOKENS = 1000;
 
 let openaiClient: OpenAI | null = null;
 
-export function getClaudeClient(): OpenAI {
+export function getOpenAIClient(): OpenAI {
   openaiClient ??= new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
   });

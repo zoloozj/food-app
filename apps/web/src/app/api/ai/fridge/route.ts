@@ -1,10 +1,11 @@
-import { NextResponse, type NextRequest } from "next/server";
+﻿import { NextResponse, type NextRequest } from "next/server";
 
-import { CLAUDE_MAX_TOKENS, CLAUDE_MODEL, getClaudeClient } from "@/lib/claude/client";
+import { OPENAI_MAX_TOKENS, OPENAI_MODEL, getOpenAIClient } from "@/lib/claude/client";
 import type { Recipe } from "@/types/database";
 
+import { checkRateLimit, logAiRequest, rateLimitErrorResponse } from "@/lib/utils/rate-limit";
+
 import { createApiSupabaseClient, getAuthenticatedUser } from "../../_supabase";
-import { safeLogAiRequest } from "../_utils";
 
 type FridgeRequestBody = {
   ingredients: string[];
@@ -66,6 +67,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Нэвтрэх шаардлагатай" }, { status: 401 });
   }
 
+  const limit = await checkRateLimit(authUser.id, "/api/ai/fridge");
+  if (!limit.allowed) {
+    return rateLimitErrorResponse(limit);
+  }
+
   let body: Partial<FridgeRequestBody>;
   try {
     body = (await request.json()) as Partial<FridgeRequestBody>;
@@ -79,16 +85,6 @@ export async function POST(request: NextRequest) {
 
   if (ingredients.length === 0) {
     return NextResponse.json({ error: "Орц оруулна уу" }, { status: 400 });
-  }
-
-  const { data: profile } = await supabase
-    .from("user_profiles")
-    .select("subscription_tier")
-    .eq("id", authUser.id)
-    .maybeSingle();
-
-  if (profile?.subscription_tier !== "pro") {
-    return NextResponse.json({ error: "Pro эрх шаардлагатай" }, { status: 403 });
   }
 
   const { data: recipesData } = await supabase
@@ -119,7 +115,8 @@ export async function POST(request: NextRequest) {
     .sort((a, b) => b.ratio - a.ratio || b.matchCount - a.matchCount);
 
   const matchedRecipes: Recipe[] = scored.slice(0, 5).map(({ recipe }) => {
-    const { recipe_ingredients: _ri, ...rest } = recipe as RecipeRow & { recipe_ingredients: unknown };
+    const { recipe_ingredients, ...rest } = recipe as RecipeRow & { recipe_ingredients: unknown };
+    void recipe_ingredients;
     return rest as unknown as Recipe;
   });
 
@@ -130,7 +127,7 @@ export async function POST(request: NextRequest) {
   // Only call AI when DB finds nothing — saves tokens
   if (matchedRecipes.length === 0) {
     try {
-      const openai = getClaudeClient();
+      const openai = getOpenAIClient();
       const allergies = Array.isArray(body.user?.allergies)
         ? (body.user.allergies as string[]).filter((a): a is string => typeof a === "string")
         : [];
@@ -154,8 +151,8 @@ export async function POST(request: NextRequest) {
       ].join("\n");
 
       const response = await openai.chat.completions.create({
-        model: CLAUDE_MODEL,
-        max_completion_tokens: CLAUDE_MAX_TOKENS,
+        model: OPENAI_MODEL,
+        max_completion_tokens: OPENAI_MAX_TOKENS,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userMessage },
@@ -168,12 +165,12 @@ export async function POST(request: NextRequest) {
         aiSuggestions = parsed.slice(0, 3);
       }
 
-      await safeLogAiRequest(authUser.id, "/api/ai/fridge");
     } catch {
       // AI failure is non-fatal — return empty suggestions
     }
   }
 
+  await logAiRequest(authUser.id, "/api/ai/fridge");
   return NextResponse.json({
     matched_recipes: matchedRecipes,
     ai_suggestions: aiSuggestions,

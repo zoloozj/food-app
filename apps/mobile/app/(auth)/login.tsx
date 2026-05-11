@@ -53,7 +53,7 @@ export default function LoginScreen() {
         <View style={styles.logo}>
           <Text style={styles.logoText}>🍽️</Text>
         </View>
-        <Text style={styles.title}>Монгол Хоол AI</Text>
+        <Text style={styles.title}>Chef AI</Text>
         <Text style={styles.subtitle}>Эрүүл хооллолтын AI туслах</Text>
 
         <View style={styles.form}>

@@ -1,12 +1,12 @@
-import { NextResponse, type NextRequest } from "next/server";
+﻿import { NextResponse, type NextRequest } from "next/server";
 
-import { CLAUDE_MAX_TOKENS, CLAUDE_MODEL, getClaudeClient } from "@/lib/claude/client";
+import { OPENAI_MAX_TOKENS, OPENAI_MODEL, getOpenAIClient } from "@/lib/claude/client";
 import { buildRecommendSystemPrompt, type UserContext } from "@/lib/claude/prompts";
-import { checkRateLimit } from "@/lib/utils/rate-limit";
+import { checkRateLimit, logAiRequest, rateLimitErrorResponse } from "@/lib/utils/rate-limit";
 import type { MealType, Recipe } from "@/types/database";
 
 import { createApiSupabaseClient, getAuthenticatedUser } from "../../_supabase";
-import { normalizeUserContext, safeLogAiRequest } from "../_utils";
+import { normalizeUserContext } from "../_utils";
 
 type RecommendRecipe = Pick<
   Recipe,
@@ -82,6 +82,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Нэвтрэх шаардлагатай" }, { status: 401 });
   }
 
+  const rateLimit = await checkRateLimit(authUser.id, "/api/ai/recommend");
+  if (!rateLimit.allowed) return rateLimitErrorResponse(rateLimit);
+
   let body: Partial<RecommendRequestBody>;
 
   try {
@@ -94,12 +97,6 @@ export async function POST(request: NextRequest) {
 
   if (!userContext || !isMealType(body.meal_type)) {
     return NextResponse.json({ error: "Хүсэлт буруу байна" }, { status: 400 });
-  }
-
-  const rateLimit = await checkRateLimit(authUser.id);
-
-  if (!rateLimit.allowed) {
-    return NextResponse.json({ error: "Өдрийн хязгаарт хүрлээ", remaining: 0 }, { status: 429 });
   }
 
   let recipesQuery = supabase
@@ -125,10 +122,10 @@ export async function POST(request: NextRequest) {
   const userMessage = `Дараах хоолнуудаас хамгийн тохирох 3-г сонгоод яагаад тохирохыг тайлбарла:\n${recipesContext}\n\nJSON форматаар хариул:\n{"recommended":[{"recipe_id":"...","reason":"...","tip":"..."}]}`;
 
   try {
-    const openai = getClaudeClient();
+    const openai = getOpenAIClient();
     const response = await openai.chat.completions.create({
-      model: CLAUDE_MODEL,
-      max_completion_tokens: CLAUDE_MAX_TOKENS,
+      model: OPENAI_MODEL,
+      max_completion_tokens: OPENAI_MAX_TOKENS,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage },
@@ -138,7 +135,7 @@ export async function POST(request: NextRequest) {
     const parsed = extractJsonObject(text);
 
     if (!isRecommendationResponse(parsed)) {
-      await safeLogAiRequest(authUser.id, "/api/ai/recommend");
+      await logAiRequest(authUser.id, "/api/ai/recommend");
 
       return NextResponse.json({
         recipes: fallbackRecipes(recipes),
@@ -164,7 +161,7 @@ export async function POST(request: NextRequest) {
       ];
     });
 
-    await safeLogAiRequest(authUser.id, "/api/ai/recommend");
+    await logAiRequest(authUser.id, "/api/ai/recommend");
 
     return NextResponse.json({
       recipes: recommendedRecipes,
@@ -172,8 +169,6 @@ export async function POST(request: NextRequest) {
       generated_at: new Date().toISOString(),
     });
   } catch {
-    await safeLogAiRequest(authUser.id, "/api/ai/recommend");
-
     return NextResponse.json({
       recipes: fallbackRecipes(recipes),
       meal_type: body.meal_type,

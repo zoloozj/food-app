@@ -1,8 +1,10 @@
-import { NextResponse, type NextRequest } from "next/server";
+﻿import { NextResponse, type NextRequest } from "next/server";
 
-import { CLAUDE_MAX_TOKENS, CLAUDE_MODEL, getClaudeClient } from "@/lib/claude/client";
+import { OPENAI_MAX_TOKENS, OPENAI_MODEL, getOpenAIClient } from "@/lib/claude/client";
 import { buildExplainPrompt, type RecipeContext, type UserContext } from "@/lib/claude/prompts";
 import type { Recipe } from "@/types/database";
+
+import { checkRateLimit, logAiRequest, rateLimitErrorResponse } from "@/lib/utils/rate-limit";
 
 import { createApiSupabaseClient, getAuthenticatedUser } from "../../_supabase";
 import { normalizeUserContext } from "../_utils";
@@ -35,6 +37,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Нэвтрэх шаардлагатай" }, { status: 401 });
   }
 
+  const limit = await checkRateLimit(authUser.id, "/api/ai/explain");
+  if (!limit.allowed) {
+    return rateLimitErrorResponse(limit);
+  }
+
   let body: Partial<ExplainRequestBody>;
 
   try {
@@ -61,10 +68,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const openai = getClaudeClient();
+    const openai = getOpenAIClient();
     const response = await openai.chat.completions.create({
-      model: CLAUDE_MODEL,
-      max_completion_tokens: CLAUDE_MAX_TOKENS,
+      model: OPENAI_MODEL,
+      max_completion_tokens: OPENAI_MAX_TOKENS,
       messages: [
         { role: "system", content: "Та Монгол хэлээр товч, ойлгомжтой тайлбарладаг хоол тэжээлийн зөвлөх." },
         { role: "user", content: buildExplainPrompt(toRecipeContext(recipeData as ExplainRecipe), userContext) },
@@ -72,6 +79,7 @@ export async function POST(request: NextRequest) {
     });
     const text = response.choices[0]?.message?.content ?? "";
 
+    await logAiRequest(authUser.id, "/api/ai/explain");
     return NextResponse.json({ explanation: text });
   } catch {
     return NextResponse.json({ error: "Тайлбар үүсгэхэд алдаа гарлаа" }, { status: 500 });

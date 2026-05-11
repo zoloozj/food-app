@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Food App",
-  description: "Монгол хоолны жор болон AI зөвлөмж",
+  title: "Chef AI · Admin",
+  description: "Chef AI Healthy — Admin панел",
 };
 
 export default function RootLayout({

@@ -1,11 +1,11 @@
-import { NextResponse, type NextRequest } from "next/server";
+﻿import { NextResponse, type NextRequest } from "next/server";
 
-import { CLAUDE_MAX_TOKENS, CLAUDE_MODEL, getClaudeClient } from "@/lib/claude/client";
+import { OPENAI_MAX_TOKENS, OPENAI_MODEL, getOpenAIClient } from "@/lib/claude/client";
 import { buildChatSystemPrompt, type UserContext } from "@/lib/claude/prompts";
-import { checkRateLimit } from "@/lib/utils/rate-limit";
+import { checkRateLimit, logAiRequest, rateLimitErrorResponse } from "@/lib/utils/rate-limit";
 
 import { createApiSupabaseClient, getAuthenticatedUser } from "../../_supabase";
-import { normalizeUserContext, safeLogAiRequest } from "../_utils";
+import { normalizeUserContext } from "../_utils";
 
 type ChatHistoryMessage = {
   role: "user" | "assistant";
@@ -18,25 +18,28 @@ type ChatRequestBody = {
   history: ChatHistoryMessage[];
 };
 
-function corsOrigin(request: NextRequest): string {
-  return request.headers.get("origin") ?? "*";
-}
+const ALLOWED_ORIGINS = (process.env.CORS_ALLOWED_ORIGINS ?? "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
 
-function withCorsHeaders<T extends Response>(response: T, request: NextRequest): T {
-  response.headers.set("Access-Control-Allow-Origin", corsOrigin(request));
-  response.headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
-  response.headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
-  response.headers.set("Access-Control-Max-Age", "86400");
-  response.headers.set("Vary", "Origin");
-  return response;
+function corsHeaders(origin: string | null): Record<string, string> {
+  if (!origin || !ALLOWED_ORIGINS.includes(origin)) return {};
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Credentials": "true",
+  };
 }
 
 function jsonResponse(request: NextRequest, body: unknown, init?: ResponseInit): Response {
-  return withCorsHeaders(NextResponse.json(body, init), request);
+  const headers = corsHeaders(request.headers.get("origin"));
+  return NextResponse.json(body, { ...init, headers: { ...(init?.headers as Record<string, string>), ...headers } });
 }
 
 export function OPTIONS(request: NextRequest) {
-  return withCorsHeaders(new Response(null, { status: 204 }), request);
+  return new Response(null, { headers: corsHeaders(request.headers.get("origin")) });
 }
 
 const FOOD_TOPIC_KEYWORDS = [
@@ -233,6 +236,9 @@ export async function POST(request: NextRequest) {
     return jsonResponse(request, { error: "Нэвтрэх шаардлагатай" }, { status: 401 });
   }
 
+  const rateLimit = await checkRateLimit(authUser.id, "/api/ai/chat");
+  if (!rateLimit.allowed) return rateLimitErrorResponse(rateLimit);
+
   let body: Partial<ChatRequestBody>;
 
   try {
@@ -260,29 +266,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const rateLimit = await checkRateLimit(authUser.id);
-
-  if (!rateLimit.allowed) {
-    return jsonResponse(
-      request,
-      {
-        error: "Өдрийн AI лимит дууслаа. Pro эрхээр үргэлжлүүлээрэй.",
-        code: "daily_limit_reached",
-        upgrade_required: true,
-        remaining: 0,
-      },
-      { status: 429 },
-    );
-  }
-
   const history = Array.isArray(body.history) ? body.history.filter(isChatHistoryMessage) : [];
   const systemPrompt = buildChatSystemPrompt(userContext);
 
   try {
-    const openai = getClaudeClient();
+    const openai = getOpenAIClient();
     const stream = await openai.chat.completions.create({
-      model: CLAUDE_MODEL,
-      max_completion_tokens: CLAUDE_MAX_TOKENS,
+      model: OPENAI_MODEL,
+      max_completion_tokens: OPENAI_MAX_TOKENS,
       stream: true,
       messages: [
         { role: "system", content: systemPrompt },
@@ -291,11 +282,11 @@ export async function POST(request: NextRequest) {
       ],
     });
 
+    logAiRequest(authUser.id, "/api/ai/chat").catch(console.error);
+
     const encoder = new TextEncoder();
     const readable = new ReadableStream({
       async start(controller) {
-        void safeLogAiRequest(authUser.id, "/api/ai/chat");
-
         try {
           for await (const chunk of stream) {
             const text = chunk.choices[0]?.delta?.content ?? "";
@@ -309,15 +300,13 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return withCorsHeaders(
-      new Response(readable, {
-        headers: {
-          "Content-Type": "text/plain; charset=utf-8",
-          "Transfer-Encoding": "chunked",
-        },
-      }),
-      request,
-    );
+    return new Response(readable, {
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Transfer-Encoding": "chunked",
+        ...corsHeaders(request.headers.get("origin")),
+      },
+    });
   } catch {
     return jsonResponse(request, { error: "Чат эхлүүлэхэд алдаа гарлаа" }, { status: 500 });
   }

@@ -40,8 +40,8 @@ export function AdminSidebar({ userEmail }: AdminSidebarProps) {
   return (
     <aside className="flex w-56 flex-col border-r border-gray-200 bg-white px-3 py-5">
       <div className="mb-6 px-3">
-        <p className="text-base font-bold text-gray-950">Монгол Хоол AI</p>
-        <p className="mt-1 text-xs text-gray-500">Admin панел</p>
+        <div className="font-semibold text-gray-900 text-sm">🍽️ Chef AI</div>
+        <div className="text-xs text-gray-400 mt-0.5">Admin панел</div>
       </div>
 
       <nav className="flex flex-1 flex-col gap-1">

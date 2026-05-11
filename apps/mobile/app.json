@@ -1,26 +1,31 @@
 {
   "expo": {
-    "name": "Монгол Хоол AI",
-    "slug": "mongol-food-app",
+    "name": "Chef AI",
+    "slug": "chef-ai-healthy",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "scheme": "mongolfood",
+    "scheme": "chefai",
     "sdkVersion": "54.0.0",
     "userInterfaceStyle": "light",
     "splash": {
-      "backgroundColor": "#F97316"
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1D9E75"
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.mongolFood.app",
+      "bundleIdentifier": "app.chefai.healthy",
+      "buildNumber": "1",
       "jsEngine": "hermes"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#F97316"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1D9E75"
       },
-      "package": "com.mongolFood.app",
+      "package": "app.chefai.healthy",
+      "versionCode": 1,
       "jsEngine": "hermes"
     },
     "web": {

@@ -69,7 +69,7 @@ export default function OnboardingIntro() {
                 lineHeight: 24,
               }}
             >
-              Хэдхэн минутад өөрт тохирсон{'\n'}хоолны зөвлөгчтэй болно
+              Chef AI таны эрүүл хооллолтын{'\n'}AI туслахтай танилцана
             </Text>
           </View>
 
