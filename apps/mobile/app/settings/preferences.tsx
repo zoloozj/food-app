@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
-import { Pressable, Text, TextInput, View } from 'react-native'
+import { Alert, Pressable, Text, TextInput, View } from 'react-native'
 
 import { SettingsForm } from '@/components/settings/SettingsForm'
 import { useGoBack } from '@/hooks/useGoBack'
+import api from '@/lib/api'
 import { supabase } from '@/lib/supabase'
 import { Theme } from '@/lib/theme'
 
@@ -55,7 +56,7 @@ export default function PreferencesSettings() {
   const [householdSize, setHouseholdSize] = useState('1')
   const [allergies, setAllergies] = useState<string[]>([])
 
-  const { data: profile } = useQuery<PreferencesProfile | null>({
+  const { data: profile, isLoading: profileLoading } = useQuery<PreferencesProfile | null>({
     queryKey: ['user-profile', 'settings', 'preferences'],
     queryFn: async () => {
       const {
@@ -98,26 +99,19 @@ export default function PreferencesSettings() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) throw new Error('No user')
-
-      const { error } = await supabase
-        .from('user_profiles')
-        .update({
-          food_style: foodStyles.join(','),
-          skill_level: skillLevel,
-          household_size: parseHouseholdSize(householdSize),
-          allergies,
-        })
-        .eq('id', user.id)
-
-      if (error) throw error
+      await api.put('/api/user/profile', {
+        food_style: foodStyles.join(','),
+        skill_level: skillLevel,
+        household_size: parseHouseholdSize(householdSize),
+        allergies,
+      })
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-profile'] })
       goBack()
+    },
+    onError: () => {
+      Alert.alert('Алдаа', 'Хадгалахад алдаа гарлаа. Дахин оролдоно уу.')
     },
   })
 
@@ -125,7 +119,7 @@ export default function PreferencesSettings() {
     <SettingsForm
       onSave={() => saveMutation.mutate()}
       saving={saveMutation.isPending}
-      saveDisabled={foodStyles.length === 0 || !skillLevel}
+      saveDisabled={profileLoading || foodStyles.length === 0}
     >
       <SectionTitle>Хоолны хэв маяг (3 хүртэл)</SectionTitle>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: Theme.space.xl }}>

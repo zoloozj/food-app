@@ -9,7 +9,7 @@ const profileSchema = z.object({
   height_cm: z.number().min(100).max(250).nullable().optional(),
   activity_level: z.enum(["low", "medium", "high"]).nullable().optional(),
   goal: z.enum(["lose_weight", "gain_weight", "maintain", "fitness", "general"]).nullable().optional(),
-  food_style: z.enum(["mongol", "vegan", "vegetarian", "mixed", "any"]).nullable().optional(),
+  food_style: z.string().nullable().optional(),
   skill_level: z.enum(["beginner", "intermediate", "advanced"]).nullable().optional(),
   household_size: z.number().int().min(1).max(20).nullable().optional(),
   allergies: z.array(z.string()).optional(),
