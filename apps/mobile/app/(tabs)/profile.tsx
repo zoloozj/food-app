@@ -15,6 +15,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { LoginGate } from '@/components/LoginGate'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -145,7 +146,7 @@ export default function ProfileScreen() {
 
       clear()
       queryClient.clear()
-      router.replace('/(auth)/login')
+      router.replace('/(tabs)')
     } catch {
       showSignOutError()
     }
@@ -184,6 +185,8 @@ export default function ProfileScreen() {
       </View>
     )
   }
+
+  if (!profile) return <LoginGate subtitle="Профайл харахын тулд нэвтэрнэ үү" />
 
   const isPro = profile?.subscription_tier === 'pro'
   const initial = profile?.email?.[0]?.toUpperCase() ?? '?'

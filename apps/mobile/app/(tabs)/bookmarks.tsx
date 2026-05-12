@@ -11,10 +11,12 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { LoginGate } from '@/components/LoginGate'
 import { RecipeCardLarge } from '@/components/RecipeCardLarge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import api from '@/lib/api'
+import { supabase } from '@/lib/supabase'
 import { Theme } from '@/lib/theme'
 import type { Recipe } from '@/lib/types'
 
@@ -33,13 +35,23 @@ export default function BookmarksScreen() {
   const router = useRouter()
   const [refreshing, setRefreshing] = useState(false)
 
+  const { data: session, isLoading: sessionLoading } = useQuery({
+    queryKey: ['session'],
+    queryFn: () => supabase.auth.getSession().then((r) => r.data.session),
+    staleTime: Infinity,
+  })
+
   const { data: bookmarks, isLoading, refetch } = useQuery({
     queryKey: ['bookmarks'],
+    enabled: !!session,
     queryFn: async () => {
       const res = await api.get<BookmarksResponse>('/api/bookmarks')
       return res.data.bookmarks ?? []
     },
   })
+
+  if (sessionLoading) return null
+  if (!session) return <LoginGate subtitle="Дуртай жорыг хадгалахын тулд нэвтэрнэ үү" />
 
   async function onRefresh() {
     setRefreshing(true)

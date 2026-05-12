@@ -24,7 +24,8 @@ function AuthGuard() {
       const inOnboarding = seg === 'onboarding'
 
       if (!session) {
-        if (!inAuth) router.replace('/(auth)/login')
+        // Allow guests to browse — no forced redirect to login
+        if (inOnboarding) router.replace('/(tabs)')
         return
       }
 
@@ -47,6 +48,10 @@ function AuthGuard() {
       const { data: { session } } = await supabase.auth.getSession()
       if (!mounted) return
       await applyRouting(session)
+      if (session) {
+        void queryClient.invalidateQueries({ queryKey: ['session'] })
+        void queryClient.invalidateQueries({ queryKey: ['user-profile'] })
+      }
     }
 
     void init()
@@ -56,12 +61,18 @@ function AuthGuard() {
     } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_OUT' || !session) {
         queryClient.clear()
-        if (segmentRef.current !== '(auth)') router.replace('/(auth)/login')
+        // Stay in tabs after sign-out — guest browsing is allowed
+        const seg = segmentRef.current
+        if (seg === 'onboarding') router.replace('/(tabs)')
         return
       }
 
       if (event === 'TOKEN_REFRESHED') return
       await applyRouting(session)
+      // Invalidate session-dependent queries so protected screens
+      // immediately reflect the new auth state (fixes staleTime: Infinity issue)
+      void queryClient.invalidateQueries({ queryKey: ['session'] })
+      void queryClient.invalidateQueries({ queryKey: ['user-profile'] })
     })
 
     return () => {

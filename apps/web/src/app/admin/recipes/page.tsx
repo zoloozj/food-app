@@ -62,7 +62,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Reci
   const supabase = createAdminClient();
   let query = supabase
     .from("recipes")
-    .select("id, name_mn, category, meal_type, calories, is_published, created_at, image_url", { count: "exact" });
+    .select("id, name_mn, category, categories, meal_type, calories, is_published, created_at, image_url", { count: "exact" });
 
   if (status === "published") {
     query = query.eq("is_published", true);
@@ -79,7 +79,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Reci
   }
 
   if (category) {
-    query = query.eq("category", category);
+    query = query.contains("categories", [category]);
   }
 
   const { data: recipes, count } = await query.order("created_at", { ascending: false }).range(from, to);

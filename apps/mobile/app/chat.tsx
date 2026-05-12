@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useGoBack } from '@/hooks/useGoBack'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
@@ -15,9 +16,11 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ChatBubble } from '@/components/ChatBubble'
+import { LoginGate } from '@/components/LoginGate'
 import UpgradeModal from '@/components/UpgradeModal'
 import { Button } from '@/components/ui/Button'
 import { useAIChat } from '@/hooks/useAIChat'
+import { supabase } from '@/lib/supabase'
 import { Theme } from '@/lib/theme'
 
 const SUGGESTED_QUESTIONS = [
@@ -41,6 +44,12 @@ export default function ChatScreen() {
   const scrollRef = useRef<ScrollView>(null)
   const [input, setInput] = useState('')
   const [showUpgrade, setShowUpgrade] = useState(false)
+
+  const { data: session, isLoading: sessionLoading } = useQuery({
+    queryKey: ['session'],
+    queryFn: () => supabase.auth.getSession().then((r) => r.data.session),
+    staleTime: Infinity,
+  })
 
   const {
     messages,
@@ -88,6 +97,9 @@ export default function ChatScreen() {
       { text: 'Устгах', style: 'destructive', onPress: clear },
     ])
   }
+
+  if (sessionLoading) return null
+  if (!session) return <LoginGate subtitle="AI зөвлөгчтэй ярихын тулд нэвтэрнэ үү" />
 
   const isEmpty = messages.length === 0
   const canSend = Boolean(input.trim()) && !isStreaming

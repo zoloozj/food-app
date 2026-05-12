@@ -12,10 +12,12 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { LoginGate } from '@/components/LoginGate'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import api from '@/lib/api'
+import { supabase } from '@/lib/supabase'
 import { Theme } from '@/lib/theme'
 
 const DAY_LABELS = ['Ня', 'Да', 'Мя', 'Лх', 'Пү', 'Ба', 'Бя']
@@ -58,8 +60,15 @@ export default function MealPlanScreen() {
   const [selectedDay, setSelectedDay] = useState(0)
   const [showProModal, setShowProModal] = useState(false)
 
+  const { data: session, isLoading: sessionLoading } = useQuery({
+    queryKey: ['session'],
+    queryFn: () => supabase.auth.getSession().then((r) => r.data.session),
+    staleTime: Infinity,
+  })
+
   const { data: plan, isLoading } = useQuery({
     queryKey: ['active-meal-plan'],
+    enabled: !!session,
     queryFn: async () => {
       const res = await api.get<ActiveMealPlanResponse>('/api/meal-plans')
       const activePlan = res.data.active_plan
@@ -71,6 +80,9 @@ export default function MealPlanScreen() {
     },
   })
 
+
+  if (sessionLoading) return null
+  if (!session) return <LoginGate subtitle="Хоолны дэглэм харахын тулд нэвтэрнэ үү" />
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Theme.colors.bg }} edges={['top']}>

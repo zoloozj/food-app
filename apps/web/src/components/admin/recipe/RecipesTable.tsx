@@ -12,7 +12,7 @@ import type { Database, MealType, RecipeCategory } from "@/types/database";
 
 export type RecipeListItem = Pick<
   Database["public"]["Tables"]["recipes"]["Row"],
-  "id" | "name_mn" | "category" | "meal_type" | "calories" | "is_published" | "created_at" | "image_url"
+  "id" | "name_mn" | "category" | "categories" | "meal_type" | "calories" | "is_published" | "created_at" | "image_url"
 >;
 
 type StatusFilter = "all" | "published" | "draft";
@@ -345,7 +345,11 @@ export function RecipesTable({ recipes, initialFilters, totalCount }: RecipesTab
                       )}
                     </td>
                     <td className="px-4 py-3 font-medium text-gray-950">{recipe.name_mn}</td>
-                    <td className="px-4 py-3 text-gray-600">{formatRecipeCategory(recipe.category)}</td>
+                    <td className="px-4 py-3 text-gray-600">
+                      {(recipe.categories?.length ? recipe.categories : [recipe.category])
+                        .map(formatRecipeCategory)
+                        .join(", ")}
+                    </td>
                     <td className="px-4 py-3 text-gray-600">{formatMealType(recipe.meal_type)}</td>
                     <td className="px-4 py-3 text-gray-600">{formatCalories(recipe.calories)}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-gray-600">{formatDateTime(recipe.created_at)}</td>
