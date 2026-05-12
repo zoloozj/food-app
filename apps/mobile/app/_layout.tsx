@@ -7,7 +7,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { Theme } from '../lib/theme'
 import { supabase } from '../lib/supabase'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      retryDelay: 1000,
+    },
+  },
+})
 
 function AuthGuard() {
   const router = useRouter()
@@ -59,13 +66,14 @@ function AuthGuard() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === 'SIGNED_OUT' || !session) {
+      if (event === 'SIGNED_OUT') {
         queryClient.clear()
-        // Stay in tabs after sign-out — guest browsing is allowed
         const seg = segmentRef.current
         if (seg === 'onboarding') router.replace('/(tabs)')
         return
       }
+
+      if (!session) return
 
       if (event === 'TOKEN_REFRESHED') return
       await applyRouting(session)
@@ -85,13 +93,13 @@ function AuthGuard() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     'Inter': require('../assets/fonts/Inter_24pt-Regular.ttf'),
     'Inter-Medium': require('../assets/fonts/Inter_24pt-Medium.ttf'),
     'Inter-Semibold': require('../assets/fonts/Inter_24pt-SemiBold.ttf'),
   })
 
-  if (!fontsLoaded) return null
+  if (!fontsLoaded && !fontError) return null
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -81,7 +81,13 @@ export default function MealPlanScreen() {
   })
 
 
-  if (sessionLoading) return null
+  if (sessionLoading) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: Theme.colors.bg, justifyContent: 'center', alignItems: 'center' }} edges={['top']}>
+        <ActivityIndicator color={Theme.colors.primary} />
+      </SafeAreaView>
+    )
+  }
   if (!session) return <LoginGate subtitle="Хоолны дэглэм харахын тулд нэвтэрнэ үү" />
 
   return (

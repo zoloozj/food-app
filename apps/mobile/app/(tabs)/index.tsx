@@ -64,12 +64,10 @@ export default function HomeScreen() {
   const { data: profile } = useQuery({
     queryKey: ['user-profile'],
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) return null
-      const { data } = await supabase.from('user_profiles').select('*').eq('id', user.id).single()
-      return { ...data, email: user.email }
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.user) return null
+      const { data } = await supabase.from('user_profiles').select('*').eq('id', session.user.id).single()
+      return { ...data, email: session.user.email }
     },
   })
 

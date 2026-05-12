@@ -29,9 +29,8 @@ export default function HealthSettings() {
   const { data: profile } = useQuery<HealthProfile | null>({
     queryKey: ['user-profile', 'settings', 'health'],
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const { data: { session } } = await supabase.auth.getSession()
+      const user = session?.user
       if (!user) return null
 
       const { data } = await supabase
@@ -54,9 +53,8 @@ export default function HealthSettings() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const { data: { session } } = await supabase.auth.getSession()
+      const user = session?.user
       if (!user) throw new Error('No user')
 
       const { error } = await supabase

@@ -50,7 +50,13 @@ export default function BookmarksScreen() {
     },
   })
 
-  if (sessionLoading) return null
+  if (sessionLoading) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: Theme.colors.bg, justifyContent: 'center', alignItems: 'center' }} edges={['top']}>
+        <ActivityIndicator color={Theme.colors.primary} />
+      </SafeAreaView>
+    )
+  }
   if (!session) return <LoginGate subtitle="Дуртай жорыг хадгалахын тулд нэвтэрнэ үү" />
 
   async function onRefresh() {

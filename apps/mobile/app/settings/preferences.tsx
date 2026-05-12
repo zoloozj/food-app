@@ -59,15 +59,13 @@ export default function PreferencesSettings() {
   const { data: profile, isLoading: profileLoading } = useQuery<PreferencesProfile | null>({
     queryKey: ['user-profile', 'settings', 'preferences'],
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) return null
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.user) return null
 
       const { data } = await supabase
         .from('user_profiles')
         .select('food_style, skill_level, household_size, allergies')
-        .eq('id', user.id)
+        .eq('id', session.user.id)
         .single()
 
       return data as PreferencesProfile | null

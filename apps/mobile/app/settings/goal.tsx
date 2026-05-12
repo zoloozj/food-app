@@ -27,9 +27,8 @@ export default function GoalSettings() {
   const { data: profile } = useQuery<GoalProfile | null>({
     queryKey: ['user-profile', 'settings', 'goal'],
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const { data: { session } } = await supabase.auth.getSession()
+      const user = session?.user
       if (!user) return null
 
       const { data } = await supabase
@@ -48,9 +47,8 @@ export default function GoalSettings() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const { data: { session } } = await supabase.auth.getSession()
+      const user = session?.user
       if (!user) throw new Error('No user')
 
       const { error } = await supabase.from('user_profiles').update({ goal }).eq('id', user.id)

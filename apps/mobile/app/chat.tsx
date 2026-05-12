@@ -98,7 +98,13 @@ export default function ChatScreen() {
     ])
   }
 
-  if (sessionLoading) return null
+  if (sessionLoading) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: Theme.colors.bg, justifyContent: 'center', alignItems: 'center' }} edges={['top']}>
+        <ActivityIndicator color={Theme.colors.primary} />
+      </SafeAreaView>
+    )
+  }
   if (!session) return <LoginGate subtitle="AI зөвлөгчтэй ярихын тулд нэвтэрнэ үү" />
 
   const isEmpty = messages.length === 0

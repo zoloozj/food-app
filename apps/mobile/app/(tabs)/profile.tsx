@@ -110,18 +110,16 @@ export default function ProfileScreen() {
   const { data: profile, isLoading } = useQuery<ProfileWithEmail | null>({
     queryKey: ['user-profile'],
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) return null
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.user) return null
 
       const { data } = await supabase
         .from('user_profiles')
         .select('*')
-        .eq('id', user.id)
+        .eq('id', session.user.id)
         .maybeSingle()
 
-      return { ...(data ?? {}), email: user.email }
+      return { ...(data ?? {}), email: session.user.email }
     },
   })
 

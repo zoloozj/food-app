@@ -74,9 +74,8 @@ export default function FridgeScreen() {
     setResult(null)
 
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const { data: { session } } = await supabase.auth.getSession()
+      const user = session?.user
 
       if (!user) {
         setError('Нэвтрэх шаардлагатай')
