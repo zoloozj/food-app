@@ -1,12 +1,24 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native'
+import { useState } from 'react'
+import {
+  ActivityIndicator,
+  Alert,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { useBiometricAuth } from '@/hooks/useBiometricAuth'
 import { useAppStore } from '@/lib/store'
 import { supabase } from '@/lib/supabase'
 import { Theme } from '@/lib/theme'
@@ -48,6 +60,51 @@ export default function ProfileScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const clear = useAppStore((state) => state.clear)
+
+  const { isAvailable, hasSavedCredentials, biometricType, saveCredentials, clearCredentials } =
+    useBiometricAuth()
+  const biometricLabel = biometricType === 'face' ? 'Face ID' : 'Fingerprint'
+  const biometricIcon: React.ComponentProps<typeof Ionicons>['name'] =
+    biometricType === 'face' ? 'scan-outline' : 'finger-print-outline'
+
+  const [pwdModalVisible, setPwdModalVisible] = useState(false)
+  const [pwdInput, setPwdInput] = useState('')
+  const [pwdError, setPwdError] = useState('')
+  const [pwdLoading, setPwdLoading] = useState(false)
+
+  function handleDisableBiometric() {
+    Alert.alert(
+      `${biometricLabel} идэвхгүй болгох`,
+      'Хадгалсан нэвтрэлтийн мэдээллийг устгах уу?',
+      [
+        { text: 'Цуцлах', style: 'cancel' },
+        { text: 'Устгах', style: 'destructive', onPress: () => void clearCredentials() },
+      ],
+    )
+  }
+
+  async function handleEnableBiometric() {
+    if (!pwdInput.trim()) {
+      setPwdError('Нууц үгээ оруулна уу')
+      return
+    }
+    setPwdLoading(true)
+    setPwdError('')
+    const email = profile?.email ?? ''
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password: pwdInput,
+    })
+    if (error) {
+      setPwdError('Нууц үг буруу байна')
+      setPwdLoading(false)
+      return
+    }
+    await saveCredentials(email.trim().toLowerCase(), pwdInput)
+    setPwdLoading(false)
+    setPwdModalVisible(false)
+    setPwdInput('')
+  }
 
   const { data: profile, isLoading } = useQuery<ProfileWithEmail | null>({
     queryKey: ['user-profile'],
@@ -230,6 +287,18 @@ export default function ProfileScreen() {
           />
         </SettingsSection>
 
+        {isAvailable ? (
+          <SettingsSection title="Аюулгүй байдал">
+            <SettingsRow
+              icon={biometricIcon}
+              label={`${biometricLabel}-ээр нэвтрэх`}
+              value={hasSavedCredentials ? 'Идэвхтэй' : 'Идэвхгүй'}
+              onPress={hasSavedCredentials ? handleDisableBiometric : () => setPwdModalVisible(true)}
+              isLast
+            />
+          </SettingsSection>
+        ) : null}
+
         <SettingsSection title="Бусад">
           <SettingsRow
             icon="notifications-outline"
@@ -278,6 +347,99 @@ export default function ProfileScreen() {
 
         <View style={{ height: 60 }} />
       </ScrollView>
+      <Modal
+        visible={pwdModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setPwdModalVisible(false)
+          setPwdInput('')
+          setPwdError('')
+        }}
+      >
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: Theme.space.xl }}
+          onPress={() => {
+            setPwdModalVisible(false)
+            setPwdInput('')
+            setPwdError('')
+          }}
+        >
+          <Pressable onPress={() => {}} style={{ backgroundColor: Theme.colors.bg, borderRadius: Theme.radius.xl, padding: Theme.space.xl }}>
+            <View style={{ alignItems: 'center', marginBottom: Theme.space.lg }}>
+              <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: Theme.colors.primaryLight, justifyContent: 'center', alignItems: 'center', marginBottom: Theme.space.md }}>
+                <Ionicons name={biometricIcon} size={28} color={Theme.colors.primary} />
+              </View>
+              <Text style={{ fontSize: Theme.font.lg, fontFamily: Theme.font.familyMedium, color: Theme.colors.text, marginBottom: 4 }}>
+                {biometricLabel} идэвхжүүлэх
+              </Text>
+              <Text style={{ fontSize: Theme.font.sm, color: Theme.colors.textSecondary, textAlign: 'center' }}>
+                Нэвтрэх мэдээллийг хадгалахын тулд нууц үгээ оруулна уу
+              </Text>
+            </View>
+
+            <TextInput
+              value={pwdInput}
+              onChangeText={setPwdInput}
+              placeholder="Нууц үг"
+              placeholderTextColor={Theme.colors.textMuted}
+              secureTextEntry
+              autoFocus
+              style={{
+                height: 52,
+                borderWidth: 1,
+                borderColor: pwdError ? Theme.colors.danger : Theme.colors.border,
+                borderRadius: Theme.radius.lg,
+                backgroundColor: Theme.colors.surface,
+                paddingHorizontal: Theme.space.lg,
+                fontSize: Theme.font.base,
+                color: Theme.colors.text,
+                marginBottom: Theme.space.sm,
+              }}
+              onSubmitEditing={() => void handleEnableBiometric()}
+              returnKeyType="done"
+            />
+
+            {pwdError ? (
+              <Text style={{ fontSize: Theme.font.sm, color: Theme.colors.danger, marginBottom: Theme.space.sm }}>
+                {pwdError}
+              </Text>
+            ) : null}
+
+            <View style={{ flexDirection: 'row', gap: Theme.space.sm, marginTop: Theme.space.sm }}>
+              <Pressable
+                onPress={() => { setPwdModalVisible(false); setPwdInput(''); setPwdError('') }}
+                style={({ pressed }) => ({
+                  flex: 1, height: 48, borderRadius: Theme.radius.lg,
+                  backgroundColor: pressed ? Theme.colors.surfaceMuted : Theme.colors.surface,
+                  borderWidth: 0.5, borderColor: Theme.colors.border,
+                  justifyContent: 'center', alignItems: 'center',
+                })}
+              >
+                <Text style={{ fontSize: Theme.font.base, color: Theme.colors.textSecondary }}>Цуцлах</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void handleEnableBiometric()}
+                disabled={pwdLoading}
+                style={({ pressed }) => ({
+                  flex: 1, height: 48, borderRadius: Theme.radius.lg,
+                  backgroundColor: pressed ? Theme.colors.primaryDark : Theme.colors.primary,
+                  justifyContent: 'center', alignItems: 'center',
+                  opacity: pwdLoading ? 0.7 : 1,
+                })}
+              >
+                {pwdLoading ? (
+                  <ActivityIndicator color={Theme.colors.textInverse} size="small" />
+                ) : (
+                  <Text style={{ fontSize: Theme.font.base, fontFamily: Theme.font.familyMedium, color: Theme.colors.textInverse }}>
+                    Идэвхжүүлэх
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   )
 }
