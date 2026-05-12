@@ -5,6 +5,8 @@ import api from '../lib/api'
 export type SearchRecipeResult = {
   id: string
   name_mn: string
+  category: string
+  categories: string[]
   meal_type: 'breakfast' | 'lunch' | 'dinner' | 'snack'
   calories: number
   suitable_for: string[]

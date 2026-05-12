@@ -7,7 +7,7 @@ export type GeneratedIngredient = {
 };
 
 export type GeneratedRecipe = {
-  name_mn: string; name_en: string; category: RecipeCategory;
+  name_mn: string; name_en: string; category: RecipeCategory; categories: RecipeCategory[];
   meal_type: "breakfast" | "lunch" | "dinner" | "snack";
   calories: number; protein_g: number; carbs_g: number; fat_g: number;
   suitable_for: string[]; avoid_if: string[]; prep_minutes: number;

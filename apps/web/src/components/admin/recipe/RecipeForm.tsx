@@ -14,10 +14,13 @@ import { RecipeCheckboxGroup, type ConditionOption } from "@/components/admin/re
 import { formatRecipeCategory } from "@/lib/utils/format";
 import type { Recipe } from "@/types/database";
 
+const CATEGORY_ENUM = ["mongol", "vegan", "vegetarian", "italian", "asian", "indian", "fitness", "kids", "world"] as const;
+
 const schema = z.object({
   name_mn: z.string().min(1, "Нэр оруулна уу"),
   name_en: z.string().optional(),
-  category: z.enum(["mongol", "vegan", "vegetarian", "italian", "asian", "indian", "fitness", "kids", "world"]),
+  category: z.enum(CATEGORY_ENUM),
+  categories: z.array(z.enum(CATEGORY_ENUM)).min(1, "Нэг категори заавал сонгоно уу").max(3, "Хамгийн их 3 категори"),
   meal_type: z.enum(["breakfast", "lunch", "dinner", "snack"]),
   calories: z.number().min(0),
   protein_g: z.number().min(0),
@@ -33,23 +36,25 @@ const schema = z.object({
 });
 
 type RecipeFormValues = z.infer<typeof schema>;
-type ArrayField = "suitable_for" | "avoid_if";
+type ArrayField = "suitable_for" | "avoid_if" | "categories";
 
 type RecipeFormProps = {
   recipe?: Recipe;
   backUrl?: string;
 };
 
-const recipeCategoryOptions: RecipeFormValues["category"][] = [
-  "mongol",
-  "vegan",
-  "vegetarian",
-  "italian",
-  "asian",
-  "indian",
-  "fitness",
-  "kids",
-  "world",
+const recipeCategoryOptions = [...CATEGORY_ENUM];
+
+const categoryConditionOptions: ConditionOption[] = [
+  { value: "mongol", label: "Монгол" },
+  { value: "vegan", label: "Веган" },
+  { value: "vegetarian", label: "Цагаан хоол" },
+  { value: "italian", label: "Итали" },
+  { value: "asian", label: "Ази" },
+  { value: "indian", label: "Энэтхэг" },
+  { value: "fitness", label: "Фитнес" },
+  { value: "kids", label: "Хүүхэд" },
+  { value: "world", label: "Дэлхий" },
 ];
 
 const conditionOptions: ConditionOption[] = [
@@ -66,6 +71,7 @@ function defaults(recipe?: Recipe): RecipeFormValues {
     name_mn: recipe?.name_mn ?? "",
     name_en: recipe?.name_en ?? "",
     category: recipe?.category ?? "mongol",
+    categories: recipe?.categories?.length ? recipe.categories : [recipe?.category ?? "mongol"],
     meal_type: recipe?.meal_type ?? "lunch",
     calories: recipe?.calories ?? 0,
     protein_g: recipe?.protein_g ?? 0,
@@ -89,10 +95,13 @@ export function RecipeForm({ recipe, backUrl = "/admin/recipes" }: RecipeFormPro
   const { register, control, handleSubmit, setValue, formState } = form;
   const suitableFor = useWatch({ control, name: "suitable_for" });
   const avoidIf = useWatch({ control, name: "avoid_if" });
+  const selectedCategories = useWatch({ control, name: "categories" });
 
   function toggleArray(field: ArrayField, value: string) {
-    const current = form.getValues(field);
-    setValue(field, current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const current = form.getValues(field) as any[];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    setValue(field, (current.includes(value) ? current.filter((item) => item !== value) : [...current, value]) as any);
   }
 
   async function onSubmit(values: RecipeFormValues) {
@@ -129,13 +138,40 @@ export function RecipeForm({ recipe, backUrl = "/admin/recipes" }: RecipeFormPro
         <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-5">
           <Input label="Монгол нэр" error={formState.errors.name_mn?.message} {...register("name_mn")} />
           <Input label="Англи нэр" {...register("name_en")} />
-          <Select label="Категори" {...register("category")}>
-            {recipeCategoryOptions.map((category) => (
-              <option key={category} value={category}>
-                {formatRecipeCategory(category)}
+          <Select label="Үндсэн категори" {...register("category")}>
+            {recipeCategoryOptions.map((cat) => (
+              <option key={cat} value={cat}>
+                {formatRecipeCategory(cat)}
               </option>
             ))}
           </Select>
+          <div>
+            <p className="mb-2 text-sm font-medium text-gray-700">
+              Категориуд (1–3 сонгоно уу)
+              {formState.errors.categories && (
+                <span className="ml-2 text-xs text-red-500">{formState.errors.categories.message}</span>
+              )}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {categoryConditionOptions.map((opt) => {
+                const active = selectedCategories?.includes(opt.value as never);
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => toggleArray("categories", opt.value)}
+                    className={`rounded-full border px-3 py-1 text-sm font-medium transition-colors ${
+                      active
+                        ? "border-emerald-600 bg-emerald-50 text-emerald-700"
+                        : "border-gray-200 bg-white text-gray-600 hover:border-emerald-400"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <Select label="Хоолны төрөл" {...register("meal_type")}>
             <option value="breakfast">Өглөөний хоол</option>
             <option value="lunch">Өдрийн хоол</option>

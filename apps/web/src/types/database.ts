@@ -11,6 +11,7 @@ export interface Recipe {
   name_mn: string;
   name_en: string | null;
   category: RecipeCategory;
+  categories: RecipeCategory[];
   meal_type: MealType;
   calories: number;
   protein_g: number;

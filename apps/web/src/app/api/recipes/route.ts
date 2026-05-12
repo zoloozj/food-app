@@ -6,7 +6,7 @@ import type { MealType } from "@/types/database";
 type RecipeSort = "latest" | "popular" | "random";
 
 const RECIPE_SELECT =
-  "id, name_mn, name_en, meal_type, calories, protein_g, carbs_g, fat_g, suitable_for, avoid_if, prep_minutes, difficulty, image_url, description_mn, instructions_mn, view_count, created_at";
+  "id, name_mn, name_en, category, categories, meal_type, calories, protein_g, carbs_g, fat_g, suitable_for, avoid_if, prep_minutes, difficulty, image_url, description_mn, instructions_mn, view_count, created_at";
 const CATEGORY_VALUES = new Set([
   "breakfast",
   "lunch",
@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
       if (isMealType(category)) {
         query = query.eq("meal_type", category);
       } else {
-        query = query.contains("suitable_for", [category]);
+        query = query.contains("categories", [category]);
       }
     }
 

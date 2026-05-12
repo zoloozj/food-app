@@ -116,6 +116,9 @@ export async function POST(request: NextRequest) {
       name_mn: recipe.name_mn,
       name_en: recipe.name_en || null,
       category: isRecipeCategory(recipe.category) ? recipe.category : "mongol",
+      categories: Array.isArray(recipe.categories) && recipe.categories.length > 0
+        ? recipe.categories.filter(isRecipeCategory) as RecipeCategory[]
+        : [isRecipeCategory(recipe.category) ? recipe.category : "mongol" as RecipeCategory],
       meal_type: recipe.meal_type,
       calories: Math.max(0, Math.round(recipe.calories)),
       protein_g: Math.max(0, recipe.protein_g),

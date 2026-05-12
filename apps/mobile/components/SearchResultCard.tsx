@@ -10,6 +10,12 @@ const MEAL_TYPE_LABELS: Record<string, string> = {
   snack: 'Зууш',
 }
 
+const CATEGORY_LABELS: Record<string, string> = {
+  mongol: 'Монгол', vegan: 'Веган', vegetarian: 'Цагаан',
+  italian: 'Итали', asian: 'Ази', indian: 'Энэтхэг',
+  fitness: 'Фитнес', kids: 'Хүүхэд', world: 'Дэлхий',
+}
+
 const DIFFICULTY_LABELS: Record<string, string> = {
   easy: 'Хялбар',
   medium: 'Дунд',
@@ -66,6 +72,15 @@ export default function SearchResultCard({ recipe, onPress }: Props) {
             <Text style={styles.metaDot}>·</Text>
             <Text style={styles.metaText}>{recipe.prep_minutes} мин</Text>
           </View>
+          {recipe.categories?.length > 0 && (
+            <View style={styles.metaRow}>
+              {recipe.categories.map((cat) => (
+                <Text key={cat} style={styles.categoryChip}>
+                  {CATEGORY_LABELS[cat] ?? cat}
+                </Text>
+              ))}
+            </View>
+          )}
           <Text style={styles.difficulty}>{DIFFICULTY_LABELS[recipe.difficulty] ?? recipe.difficulty}</Text>
         </View>
       </View>
@@ -164,6 +179,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#EA580C',
+  },
+  categoryChip: {
+    borderRadius: 6,
+    backgroundColor: '#E1F5EE',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#0F6E56',
   },
   metaDot: {
     fontSize: 12,

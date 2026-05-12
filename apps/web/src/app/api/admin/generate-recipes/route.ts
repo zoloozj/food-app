@@ -256,12 +256,14 @@ function normalizeRecipe(raw: unknown, categories: string[]): GeneratedRecipe | 
   const ingredients = rawIngredients.map(normalizeIngredient).filter((ing): ing is NonNullable<typeof ing> => ing !== null);
 
   const suitable_for = toStringArray(obj.suitable_for);
-  const primaryCategory = categories.find(isRecipeCategory) ?? "mongol";
+  const validCategories = categories.filter(isRecipeCategory) as RecipeCategory[];
+  const primaryCategory = validCategories[0] ?? "mongol";
 
   return {
     name_mn,
     name_en: typeof obj.name_en === "string" ? obj.name_en.trim() : "",
-    category: primaryCategory as RecipeCategory,
+    category: primaryCategory,
+    categories: validCategories,
     meal_type: isMealType(obj.meal_type) ? obj.meal_type : "lunch",
     calories: toNonNegativeNumber(obj.calories, 300),
     protein_g: toNonNegativeNumber(obj.protein_g, 10),
