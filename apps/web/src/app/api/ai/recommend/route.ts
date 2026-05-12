@@ -12,6 +12,7 @@ type RecommendRecipe = Pick<
   Recipe,
   | "id"
   | "name_mn"
+  | "meal_type"
   | "calories"
   | "protein_g"
   | "carbs_g"
@@ -19,6 +20,8 @@ type RecommendRecipe = Pick<
   | "suitable_for"
   | "avoid_if"
   | "prep_minutes"
+  | "difficulty"
+  | "image_url"
   | "description_mn"
 >;
 
@@ -99,19 +102,44 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Хүсэлт буруу байна" }, { status: 400 });
   }
 
-  let recipesQuery = supabase
-    .from("recipes")
-    .select("id, name_mn, calories, protein_g, carbs_g, fat_g, suitable_for, avoid_if, prep_minutes, description_mn")
-    .eq("is_published", true)
-    .eq("meal_type", body.meal_type);
+  const baseSelect = "id, name_mn, meal_type, calories, protein_g, carbs_g, fat_g, suitable_for, avoid_if, prep_minutes, difficulty, image_url, description_mn";
 
-  if (userContext.conditions.length > 0) {
-    recipesQuery = recipesQuery.filter("avoid_if", "not.ov", `{${userContext.conditions.join(",")}}`);
+  function buildQuery() {
+    let q = supabase
+      .from("recipes")
+      .select(baseSelect)
+      .eq("is_published", true)
+      .eq("meal_type", body.meal_type);
+    if (userContext.conditions.length > 0) {
+      q = q.filter("avoid_if", "not.ov", `{${userContext.conditions.join(",")}}`);
+    }
+    return q;
   }
 
-  const { data: recipesData } = await recipesQuery.limit(10);
+  const foodStyleSet = new Set(userContext.foodStyles ?? []);
+  const isVegan = foodStyleSet.has("vegan");
+  const isVegetarian = foodStyleSet.has("vegetarian");
 
-  const recipes = (recipesData ?? []) as RecommendRecipe[];
+  let recipesData: RecommendRecipe[] | null = null;
+
+  if (isVegan) {
+    const { data } = await buildQuery().contains("suitable_for", ["vegan"]).limit(10);
+    if ((data?.length ?? 0) >= 3) {
+      recipesData = data as RecommendRecipe[];
+    }
+  } else if (isVegetarian) {
+    const { data } = await buildQuery().overlaps("suitable_for", ["vegetarian", "vegan"]).limit(10);
+    if ((data?.length ?? 0) >= 3) {
+      recipesData = data as RecommendRecipe[];
+    }
+  }
+
+  if (!recipesData) {
+    const { data } = await buildQuery().limit(10);
+    recipesData = data as RecommendRecipe[];
+  }
+
+  const recipes = recipesData ?? [];
   const recipesContext = recipes
     .map(
       (recipe) =>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import { formatMealType } from "@/lib/utils/format";
 import type { Database } from "@/types/database";
 
@@ -43,7 +43,7 @@ function StatCard({ icon, label, value }: StatCardProps) {
 }
 
 export default async function AdminDashboardPage() {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const today = new Date().toISOString().split("T")[0];
 
   const [

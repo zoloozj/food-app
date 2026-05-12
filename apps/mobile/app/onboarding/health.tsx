@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
+import { useGoBack } from '@/hooks/useGoBack'
 import { useState } from 'react'
 import {
   ActivityIndicator,
@@ -28,6 +29,7 @@ const CONDITIONS = [
 
 export default function HealthScreen() {
   const router = useRouter()
+  const goBack = useGoBack()
   const { data, reset } = useOnboardingStore()
 
   const [conditions, setConditions] = useState<string[]>(data.conditions ?? [])
@@ -53,7 +55,7 @@ export default function HealthScreen() {
         height_cm: data.height_cm,
         activity_level: data.activity_level,
         goal: data.goal,
-        food_style: data.food_style,
+        food_style: data.food_styles?.join(',') ?? 'mixed',
         skill_level: data.skill_level,
         household_size: data.household_size ?? 1,
         allergies: data.allergies ?? [],
@@ -86,7 +88,7 @@ export default function HealthScreen() {
         title="Эрүүл мэндийн нөхцөл"
         subtitle="Хэрэв байгаа бол хоолны санал түүнд тохирно (заавал биш)"
         onNext={handleFinish}
-        onBack={() => router.back()}
+        onBack={goBack}
         nextLabel="Дуусгах"
         loading={saving}
       >

@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons'
 import { useQuery } from '@tanstack/react-query'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
+import { useGoBack } from '@/hooks/useGoBack'
 import { useState } from 'react'
 import {
   ActivityIndicator,
@@ -102,7 +103,7 @@ function InfoItem({ icon, value, label }: { icon: string; value: string; label: 
 
 export default function RecipeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
-  const router = useRouter()
+  const goBack = useGoBack()
   const [portion, setPortion] = useState(1)
   const [checkedIngredients, setCheckedIngredients] = useState<Set<string>>(new Set())
   const [timerMinutes, setTimerMinutes] = useState<number | null>(null)
@@ -209,7 +210,7 @@ export default function RecipeDetailScreen() {
               paddingTop: Theme.space.sm,
             }}>
               <Pressable
-                onPress={() => router.back()}
+                onPress={() => goBack()}
                 style={{
                   width: 40, height: 40, borderRadius: 20,
                   backgroundColor: 'rgba(255,255,255,0.95)',

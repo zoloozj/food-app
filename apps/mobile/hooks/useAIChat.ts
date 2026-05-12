@@ -241,31 +241,39 @@ export function useAIChat() {
           )
           return
         }
-        if (!response.body) throw new Error('Streaming is not supported')
+        if (response.body) {
+          const reader = response.body.getReader()
+          const decoder = new TextDecoder()
+          let accumulated = ''
 
-        const reader = response.body.getReader()
-        const decoder = new TextDecoder()
-        let accumulated = ''
+          while (true) {
+            const { done, value } = await reader.read()
+            if (done) break
 
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
+            accumulated += decoder.decode(value, { stream: true })
 
-          accumulated += decoder.decode(value, { stream: true })
+            updateMessages((prev) =>
+              prev.map((message) =>
+                message.id === assistantMessage.id ? { ...message, content: accumulated } : message,
+              ),
+            )
+          }
 
+          const tail = decoder.decode()
+          if (tail) {
+            accumulated += tail
+            updateMessages((prev) =>
+              prev.map((message) =>
+                message.id === assistantMessage.id ? { ...message, content: accumulated } : message,
+              ),
+            )
+          }
+        } else {
+          // React Native does not support ReadableStream — read full response as text
+          const text = await response.text()
           updateMessages((prev) =>
             prev.map((message) =>
-              message.id === assistantMessage.id ? { ...message, content: accumulated } : message,
-            ),
-          )
-        }
-
-        const tail = decoder.decode()
-        if (tail) {
-          accumulated += tail
-          updateMessages((prev) =>
-            prev.map((message) =>
-              message.id === assistantMessage.id ? { ...message, content: accumulated } : message,
+              message.id === assistantMessage.id ? { ...message, content: text } : message,
             ),
           )
         }

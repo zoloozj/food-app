@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons'
-import { useRouter } from 'expo-router'
+import { useGoBack } from '@/hooks/useGoBack'
 import { useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
@@ -12,7 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ChatBubble } from '@/components/ChatBubble'
 import UpgradeModal from '@/components/UpgradeModal'
@@ -36,7 +36,8 @@ function cleanSuggestion(text: string): string {
 }
 
 export default function ChatScreen() {
-  const router = useRouter()
+  const goBack = useGoBack()
+  const insets = useSafeAreaInsets()
   const scrollRef = useRef<ScrollView>(null)
   const [input, setInput] = useState('')
   const [showUpgrade, setShowUpgrade] = useState(false)
@@ -91,6 +92,9 @@ export default function ChatScreen() {
   const isEmpty = messages.length === 0
   const canSend = Boolean(input.trim()) && !isStreaming
 
+  // iOS modal-д header өндрийг тооцоход KeyboardAvoidingView-д offset хэрэгтэй
+  const keyboardOffset = Platform.OS === 'ios' ? 56 + insets.top : 0
+
   return (
     <>
       <SafeAreaView style={{ flex: 1, backgroundColor: Theme.colors.bg }} edges={['top']}>
@@ -105,7 +109,7 @@ export default function ChatScreen() {
         }}
       >
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => goBack()}
           style={({ pressed }) => ({
             width: 40,
             height: 40,
@@ -169,7 +173,8 @@ export default function ChatScreen() {
       </View>
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={keyboardOffset}
         style={{ flex: 1 }}
       >
         <ScrollView
@@ -231,7 +236,7 @@ export default function ChatScreen() {
             backgroundColor: Theme.colors.surface,
             paddingHorizontal: Theme.space.md,
             paddingVertical: Theme.space.sm,
-            paddingBottom: Platform.OS === 'ios' ? Theme.space.sm : Theme.space.md,
+            paddingBottom: Math.max(insets.bottom, Theme.space.sm),
           }}
         >
           {errorMessage ? (

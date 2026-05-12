@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRouter } from 'expo-router'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 
 import { SettingsForm } from '@/components/settings/SettingsForm'
+import { useGoBack } from '@/hooks/useGoBack'
 import { supabase } from '@/lib/supabase'
 import { Theme } from '@/lib/theme'
 
@@ -21,6 +21,8 @@ const FOOD_STYLES = [
   { id: 'vegetarian', emoji: '🥗', label: 'Цагаан' },
   { id: 'vegan', emoji: '🥕', label: 'Vegan' },
   { id: 'any', emoji: '🌎', label: 'Олон улсын' },
+  { id: 'fitness', emoji: '💪', label: 'Фитнес' },
+  { id: 'kids', emoji: '👶', label: 'Хүүхдийн' },
 ]
 
 const SKILL_LEVELS = [
@@ -45,10 +47,10 @@ function parseHouseholdSize(value: string): number {
 }
 
 export default function PreferencesSettings() {
-  const router = useRouter()
+  const goBack = useGoBack()
   const queryClient = useQueryClient()
 
-  const [foodStyle, setFoodStyle] = useState<string | null>(null)
+  const [foodStyles, setFoodStyles] = useState<string[]>(['mixed'])
   const [skillLevel, setSkillLevel] = useState<string | null>(null)
   const [householdSize, setHouseholdSize] = useState('1')
   const [allergies, setAllergies] = useState<string[]>([])
@@ -73,11 +75,22 @@ export default function PreferencesSettings() {
 
   useEffect(() => {
     if (!profile) return
-    setFoodStyle(profile.food_style ?? 'mixed')
+    setFoodStyles(profile.food_style ? profile.food_style.split(',').filter(Boolean) : ['mixed'])
     setSkillLevel(profile.skill_level ?? 'beginner')
     setHouseholdSize(profile.household_size?.toString() ?? '1')
     setAllergies(profile.allergies ?? [])
   }, [profile])
+
+  function toggleFoodStyle(id: string) {
+    setFoodStyles((prev) => {
+      if (prev.includes(id)) {
+        const next = prev.filter((s) => s !== id)
+        return next.length === 0 ? [id] : next
+      }
+      if (prev.length >= 3) return prev
+      return [...prev, id]
+    })
+  }
 
   function toggleAllergy(id: string) {
     setAllergies((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))
@@ -93,7 +106,7 @@ export default function PreferencesSettings() {
       const { error } = await supabase
         .from('user_profiles')
         .update({
-          food_style: foodStyle,
+          food_style: foodStyles.join(','),
           skill_level: skillLevel,
           household_size: parseHouseholdSize(householdSize),
           allergies,
@@ -104,7 +117,7 @@ export default function PreferencesSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-profile'] })
-      router.back()
+      goBack()
     },
   })
 
@@ -112,16 +125,16 @@ export default function PreferencesSettings() {
     <SettingsForm
       onSave={() => saveMutation.mutate()}
       saving={saveMutation.isPending}
-      saveDisabled={!foodStyle || !skillLevel}
+      saveDisabled={foodStyles.length === 0 || !skillLevel}
     >
-      <SectionTitle>Хоолны хэв маяг</SectionTitle>
+      <SectionTitle>Хоолны хэв маяг (3 хүртэл)</SectionTitle>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: Theme.space.xl }}>
         {FOOD_STYLES.map((item) => {
-          const active = foodStyle === item.id
+          const active = foodStyles.includes(item.id)
           return (
             <Pressable
               key={item.id}
-              onPress={() => setFoodStyle(item.id)}
+              onPress={() => toggleFoodStyle(item.id)}
               style={({ pressed }) => ({
                 backgroundColor: active ? Theme.colors.primaryLight : Theme.colors.surface,
                 borderRadius: Theme.radius.full,

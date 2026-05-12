@@ -26,6 +26,10 @@ type RecipesResponse = {
   data?: Recipe[]
 }
 
+type RecommendResponse = {
+  recipes?: Array<Recipe & { reason?: string; tip?: string }>
+}
+
 const CATEGORY_ITEMS = [
   { id: 'breakfast', label: 'Өглөө', emoji: '🥐' },
   { id: 'lunch', label: 'Өдөр', emoji: '🍽️' },
@@ -74,28 +78,42 @@ export default function HomeScreen() {
     isLoading: todayLoading,
     refetch: refetchToday,
   } = useQuery({
-    queryKey: ['todays-recipes', meal],
+    queryKey: ['todays-recipes', meal, profile?.id],
+    enabled: profile !== undefined,
     queryFn: async () => {
-      let res = await api.get<RecipesResponse>('/api/recipes', {
+      if (profile) {
+        try {
+          const foodStyles = profile.food_style?.split(',').filter(Boolean) ?? []
+          const res = await api.post<RecommendResponse>('/api/ai/recommend', {
+            meal_type: meal,
+            user: {
+              age: profile.age ?? 0,
+              weightKg: profile.weight_kg ?? 0,
+              heightCm: profile.height_cm ?? 0,
+              goal: profile.goal ?? 'maintain',
+              conditions: profile.conditions ?? [],
+              allergies: profile.allergies ?? [],
+              activityLevel: profile.activity_level ?? 'medium',
+              foodStyles,
+            },
+          })
+          const recommended = res.data?.recipes ?? []
+          if (recommended.length > 0) return recommended as Recipe[]
+        } catch {
+          // fall through to generic recipes
+        }
+      }
+
+      const res = await api.get<RecipesResponse>('/api/recipes', {
         params: { meal_type: meal, limit: 5, sort: 'popular' },
       })
-      let recipes = getRecipes(res.data)
+      const recipes = getRecipes(res.data)
+      if (recipes.length > 0) return recipes
 
-      if (recipes.length < 3) {
-        res = await api.get<RecipesResponse>('/api/recipes', {
-          params: { limit: 5, sort: 'popular' },
-        })
-        recipes = getRecipes(res.data)
-      }
-
-      if (recipes.length < 3) {
-        res = await api.get<RecipesResponse>('/api/recipes', {
-          params: { limit: 5, sort: 'latest' },
-        })
-        recipes = getRecipes(res.data)
-      }
-
-      return recipes
+      const fallback = await api.get<RecipesResponse>('/api/recipes', {
+        params: { limit: 5, sort: 'latest' },
+      })
+      return getRecipes(fallback.data)
     },
   })
 

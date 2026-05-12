@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import { formatGoal } from "@/lib/utils/format";
 import type { Database } from "@/types/database";
 
@@ -8,7 +8,7 @@ type UserRow = Pick<
 >;
 
 export default async function UsersPage() {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { data: users } = await supabase
     .from("user_profiles")
     .select("id, goal, conditions, subscription_tier, activity_level, created_at")

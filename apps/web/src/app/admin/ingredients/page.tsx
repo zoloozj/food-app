@@ -1,11 +1,11 @@
 import Link from "next/link";
 
 import { IngredientsTable } from "@/components/admin/ingredient/IngredientsTable";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import type { Ingredient } from "@/types/database";
 
 export default async function IngredientsPage() {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { data: ingredients } = await supabase.from("ingredients").select("*").order("category").order("name_mn");
 
   return (

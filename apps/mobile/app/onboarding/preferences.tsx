@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
+import { useGoBack } from '@/hooks/useGoBack'
 import { useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 
@@ -8,15 +9,16 @@ import { Card } from '@/components/ui/Card'
 import { Theme } from '@/lib/theme'
 import { useOnboardingStore } from '@/lib/onboarding-store'
 
-type FoodStyle = 'mixed' | 'mongol' | 'vegetarian' | 'vegan' | 'any'
 type SkillLevel = 'beginner' | 'intermediate' | 'advanced'
 
-const FOOD_STYLES: { value: FoodStyle; emoji: string; label: string }[] = [
+const FOOD_STYLES: { value: string; emoji: string; label: string }[] = [
   { value: 'mixed', emoji: '🍽️', label: 'Бүх төрлийн' },
   { value: 'mongol', emoji: '🥩', label: 'Монгол хоол' },
   { value: 'vegetarian', emoji: '🥗', label: 'Цагаан хоол' },
   { value: 'vegan', emoji: '🥕', label: 'Vegan' },
   { value: 'any', emoji: '🌎', label: 'Олон улсын' },
+  { value: 'fitness', emoji: '💪', label: 'Фитнес' },
+  { value: 'kids', emoji: '👶', label: 'Хүүхдийн' },
 ]
 
 const SKILL_LEVELS: { value: SkillLevel; emoji: string; title: string; desc: string }[] = [
@@ -35,10 +37,11 @@ const ALLERGIES: { value: string; label: string }[] = [
 
 export default function PreferencesScreen() {
   const router = useRouter()
+  const goBack = useGoBack()
   const { data, setData } = useOnboardingStore()
 
-  const [foodStyle, setFoodStyle] = useState<FoodStyle>(
-    (data.food_style as FoodStyle | undefined) ?? 'mixed',
+  const [foodStyles, setFoodStyles] = useState<string[]>(
+    data.food_styles?.length ? data.food_styles : ['mixed'],
   )
   const [skillLevel, setSkillLevel] = useState<SkillLevel | undefined>(
     data.skill_level as SkillLevel | undefined,
@@ -46,6 +49,17 @@ export default function PreferencesScreen() {
   const [householdSize, setHouseholdSize] = useState(data.household_size ?? 1)
   const [allergies, setAllergies] = useState<string[]>(data.allergies ?? [])
   const [skillError, setSkillError] = useState(false)
+
+  function toggleFoodStyle(value: string) {
+    setFoodStyles((prev) => {
+      if (prev.includes(value)) {
+        const next = prev.filter((s) => s !== value)
+        return next.length === 0 ? [value] : next
+      }
+      if (prev.length >= 3) return prev
+      return [...prev, value]
+    })
+  }
 
   function toggleAllergy(value: string) {
     setAllergies((prev) =>
@@ -60,7 +74,7 @@ export default function PreferencesScreen() {
     }
     setSkillError(false)
     setData({
-      food_style: foodStyle,
+      food_styles: foodStyles,
       skill_level: skillLevel,
       household_size: householdSize,
       allergies,
@@ -75,21 +89,21 @@ export default function PreferencesScreen() {
       title="Ямар хоол идэх дуртай вэ?"
       subtitle="AI таны амт, ур чадвар, гэр бүлийн хэмжээнд тааруулна"
       onNext={handleContinue}
-      onBack={() => router.back()}
+      onBack={goBack}
     >
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: Theme.space.xxxl }}
         showsVerticalScrollIndicator={false}
       >
-        <SectionLabel label="Хоолны хэв маяг" />
+        <SectionLabel label="Хоолны хэв маяг (3 хүртэл сонгоно уу)" />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Theme.space.sm }}>
           {FOOD_STYLES.map((option) => {
-            const selected = foodStyle === option.value
+            const selected = foodStyles.includes(option.value)
             return (
               <Pressable
                 key={option.value}
-                onPress={() => setFoodStyle(option.value)}
+                onPress={() => toggleFoodStyle(option.value)}
                 style={({ pressed }) => ({
                   flexDirection: 'row',
                   alignItems: 'center',

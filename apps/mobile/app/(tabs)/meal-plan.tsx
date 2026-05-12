@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   ScrollView,
   Text,
@@ -15,16 +16,10 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import api from '@/lib/api'
-import { useAppStore } from '@/lib/store'
-import { supabase } from '@/lib/supabase'
 import { Theme } from '@/lib/theme'
-import type { UserProfile } from '@/lib/types'
 
 const DAY_LABELS = ['Ня', 'Да', 'Мя', 'Лх', 'Пү', 'Ба', 'Бя']
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner'] as const
-const USER_PROFILE_SELECT =
-  'id,age,weight_kg,height_cm,goal,conditions,allergies,activity_level,subscription_tier,food_style,skill_level,household_size,onboarded_at'
-
 type MealType = (typeof MEAL_TYPES)[number]
 
 type PlannedMeal = {
@@ -59,45 +54,9 @@ type MealPlanDetailResponse = {
   meal_plan: ActiveMealPlan
 }
 
-type GenerateMealPlanResponse = {
-  meal_plan?: ActiveMealPlan
-  error?: string
-}
-
-function buildUserContext(profile: UserProfile | null) {
-  return {
-    age: profile?.age ?? 30,
-    weightKg: profile?.weight_kg ?? 70,
-    heightCm: profile?.height_cm ?? 170,
-    goal: profile?.goal ?? 'maintain',
-    conditions: profile?.conditions ?? [],
-    allergies: profile?.allergies ?? [],
-    activityLevel: profile?.activity_level ?? 'medium',
-  }
-}
-
-async function fetchProfile(fallback: UserProfile | null, setUserProfile: (profile: UserProfile) => void) {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-  const user = session?.user
-  if (!user) return fallback
-
-  const { data } = await supabase
-    .from('user_profiles')
-    .select(USER_PROFILE_SELECT)
-    .eq('id', user.id)
-    .single()
-
-  const profile = data as UserProfile | null
-  if (profile) setUserProfile(profile)
-  return profile ?? fallback
-}
-
 export default function MealPlanScreen() {
-  const queryClient = useQueryClient()
-  const { userProfile, setUserProfile } = useAppStore()
   const [selectedDay, setSelectedDay] = useState(0)
+  const [showProModal, setShowProModal] = useState(false)
 
   const { data: plan, isLoading } = useQuery({
     queryKey: ['active-meal-plan'],
@@ -112,20 +71,6 @@ export default function MealPlanScreen() {
     },
   })
 
-  const generateMutation = useMutation({
-    mutationFn: async (days: 7 | 30) => {
-      const profile = await fetchProfile(userProfile, setUserProfile)
-      const res = await api.post<GenerateMealPlanResponse>('/api/ai/meal-plan', {
-        user: buildUserContext(profile),
-        days,
-      })
-      if (res.data.error) throw new Error(res.data.error)
-      return res.data
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['active-meal-plan'] })
-    },
-  })
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Theme.colors.bg }} edges={['top']}>
@@ -211,19 +156,17 @@ export default function MealPlanScreen() {
               <View style={{ width: '100%', gap: Theme.space.md }}>
                 <Button
                   title="7 хоногийн дэглэм"
-                  onPress={() => generateMutation.mutate(7)}
+                  onPress={() => setShowProModal(true)}
                   variant="primary"
                   size="lg"
                   fullWidth
-                  loading={generateMutation.isPending}
                 />
                 <Button
                   title="30 хоногийн дэглэм"
-                  onPress={() => generateMutation.mutate(30)}
+                  onPress={() => setShowProModal(true)}
                   variant="secondary"
                   size="lg"
                   fullWidth
-                  loading={generateMutation.isPending}
                 />
               </View>
             </Card>
@@ -238,6 +181,60 @@ export default function MealPlanScreen() {
 
         <View style={{ height: 60 }} />
       </ScrollView>
+
+      <Modal transparent animationType="fade" visible={showProModal} onRequestClose={() => setShowProModal(false)}>
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: Theme.space.xl }}
+          onPress={() => setShowProModal(false)}
+        >
+          <Pressable
+            style={{
+              backgroundColor: '#fff',
+              borderRadius: Theme.radius.xl,
+              padding: Theme.space.xxl,
+              width: '100%',
+              alignItems: 'center',
+              gap: Theme.space.md,
+            }}
+            onPress={() => {}}
+          >
+            <View
+              style={{
+                width: 72,
+                height: 72,
+                borderRadius: 36,
+                backgroundColor: Theme.colors.primaryLight,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: Theme.space.sm,
+              }}
+            >
+              <Ionicons name="star" size={32} color={Theme.colors.primary} />
+            </View>
+            <Text style={{ fontSize: Theme.font.xl, fontFamily: Theme.font.familyMedium, color: Theme.colors.text }}>
+              Pro төлөвлөгөө
+            </Text>
+            <Text style={{ fontSize: Theme.font.sm, color: Theme.colors.textSecondary, textAlign: 'center', lineHeight: 22 }}>
+              7 болон 30 хоногийн AI дэглэм тун удахгүй нэмэгдэнэ.{'\n'}Түр хүлээнэ үү!
+            </Text>
+            <Pressable
+              onPress={() => setShowProModal(false)}
+              style={({ pressed }) => ({
+                marginTop: Theme.space.sm,
+                backgroundColor: Theme.colors.primary,
+                borderRadius: Theme.radius.lg,
+                paddingHorizontal: Theme.space.xxl,
+                paddingVertical: 12,
+                opacity: pressed ? 0.85 : 1,
+              })}
+            >
+              <Text style={{ color: '#fff', fontFamily: Theme.font.familyMedium, fontSize: Theme.font.base }}>
+                Ойлголоо
+              </Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   )
 }

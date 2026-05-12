@@ -147,6 +147,16 @@ export async function POST(request: NextRequest) {
   const maxResults = isPro ? 10 : 3;
   const requestedLimit = normalizeLimit(body.limit, maxResults);
 
+  // ── Fetch user's dietary preferences ──────────────────────────────────────
+  const { data: profileRow } = await supabase
+    .from("user_profiles")
+    .select("food_style")
+    .eq("id", user.id)
+    .single();
+  const foodStyleSet = new Set(
+    (profileRow?.food_style ?? "").split(",").map((s: string) => s.trim()).filter(Boolean),
+  );
+
   // ── Generate query embedding ───────────────────────────────────────────────
   const openAiApiKey = process.env.OPENAI_API_KEY;
   if (!openAiApiKey) {
@@ -217,7 +227,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Preserve ranking order from RPC
-  const results: SearchResultRecipe[] = rpcResults
+  const allResults: SearchResultRecipe[] = rpcResults
     .map((rpcRow) => {
       const full = recipeMap.get(rpcRow.id);
       return {
@@ -234,6 +244,25 @@ export async function POST(request: NextRequest) {
       };
     })
     .filter((recipe) => (isDifficulty(body.difficulty) ? recipe.difficulty === body.difficulty : true));
+
+  // ── Dietary post-filter (soft: skip if would leave no results) ────────────
+  const { data: profileRow } = await supabase
+    .from("user_profiles")
+    .select("food_style")
+    .eq("id", user.id)
+    .single();
+  const foodStyleSet = new Set(
+    (profileRow?.food_style ?? "").split(",").map((s: string) => s.trim()).filter(Boolean),
+  );
+
+  let results = allResults;
+  if (foodStyleSet.has("vegan")) {
+    const filtered = allResults.filter((r) => r.suitable_for.includes("vegan"));
+    if (filtered.length > 0) results = filtered;
+  } else if (foodStyleSet.has("vegetarian")) {
+    const filtered = allResults.filter((r) => r.suitable_for.includes("vegetarian") || r.suitable_for.includes("vegan"));
+    if (filtered.length > 0) results = filtered;
+  }
 
   // ── Add Claude reasons for top 3 ──────────────────────────────────────────
   const reasonMap = await buildReasons(query, results);

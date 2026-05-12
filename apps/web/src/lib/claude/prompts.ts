@@ -6,6 +6,7 @@ export interface UserContext {
   conditions: string[];
   allergies: string[];
   activityLevel: string;
+  foodStyles?: string[];
 }
 
 export interface RecipeContext {
@@ -19,8 +20,18 @@ export interface RecipeContext {
   prepMinutes: number;
 }
 
+const FOOD_STYLE_LABELS: Record<string, string> = {
+  vegan: "Vegan — зөвхөн ургамлын гаралтай (мах, тахиа, загас, өндөг, сүү, зөгийн бал бүгд хориотой)",
+  vegetarian: "Цагаан идээч — мах, тахиа, загас, далайн хоол хориотой; өндөг, сүү, зөгийн бал зөвшөөрөгдсөн",
+  mongol: "Монгол хоол",
+  fitness: "Фитнес",
+  kids: "Хүүхдийн хоол",
+  mixed: "Бүх төрлийн",
+  any: "Олон улсын",
+};
+
 function userSummary(user: UserContext): string {
-  return [
+  const lines = [
     `Нас: ${user.age}`,
     `Жин: ${user.weightKg} кг`,
     `Өндөр: ${user.heightCm} см`,
@@ -28,15 +39,33 @@ function userSummary(user: UserContext): string {
     `Идэвхийн түвшин: ${user.activityLevel}`,
     `Эрүүл мэндийн нөхцөл: ${user.conditions.length > 0 ? user.conditions.join(", ") : "байхгүй"}`,
     `Харшил: ${user.allergies.length > 0 ? user.allergies.join(", ") : "байхгүй"}`,
-  ].join("\n");
+  ];
+  if (user.foodStyles && user.foodStyles.length > 0) {
+    const labels = user.foodStyles.map((s) => FOOD_STYLE_LABELS[s] ?? s).join("; ");
+    lines.push(`Хоолны хэв маяг: ${labels}`);
+  }
+  return lines.join("\n");
+}
+
+function dietaryRules(user: UserContext): string[] {
+  const styles = user.foodStyles ?? [];
+  const rules: string[] = [];
+  if (styles.includes("vegan")) {
+    rules.push("ХАТУУ: Хэрэглэгч vegan тул мах, тахиа, загас, далайн хоол, өндөг, сүүн бүтээгдэхүүн, зөгийн бал агуулсан ямар ч хоол санал болгохгүй.");
+  } else if (styles.includes("vegetarian")) {
+    rules.push("ХАТУУ: Хэрэглэгч цагаан идээч тул мах, тахиа, загас, далайн хоол агуулсан хоол санал болгохгүй. Өндөг, сүүн бүтээгдэхүүн, зөгийн бал зөвшөөрнө.");
+  }
+  return rules;
 }
 
 export function buildRecommendSystemPrompt(user: UserContext): string {
+  const rules = dietaryRules(user);
   return [
     "Та Монгол хоол, шим тэжээл, хэрэглэгчийн эрүүл мэндийн зорилгод мэргэшсэн зөвлөх.",
     "Зөвхөн хэрэглэгчид өгөгдсөн жоруудын жагсаалтаас санал болгоно.",
     "Өгөгдөөгүй жор, хоол, орц шинээр зохиож санал болгохгүй.",
     "Харшил болон эрүүл мэндийн нөхцөлийг заавал харгалзана.",
+    ...rules,
     "Хариултаа ойлгомжтой, найрсаг Монгол хэлээр бичнэ.",
     "",
     "Хэрэглэгчийн мэдээлэл:",

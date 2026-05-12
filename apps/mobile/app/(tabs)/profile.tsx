@@ -26,6 +26,16 @@ const FOOD_STYLE_LABELS: Record<string, string> = {
   vegetarian: 'Цагаан хоол',
   vegan: 'Vegan',
   any: 'Олон улсын',
+  fitness: 'Фитнес',
+  kids: 'Хүүхдийн',
+}
+
+function formatFoodStyle(raw: string | null | undefined): string {
+  if (!raw) return 'Бүх төрлийн'
+  return raw
+    .split(',')
+    .map((s) => FOOD_STYLE_LABELS[s.trim()] ?? s)
+    .join(' · ')
 }
 
 type ProfileWithEmail = Partial<UserProfile> & {
@@ -206,11 +216,7 @@ export default function ProfileScreen() {
           <SettingsRow
             icon="restaurant-outline"
             label="Хоолны хэв маяг"
-            value={
-              profile?.food_style
-                ? FOOD_STYLE_LABELS[profile.food_style] ?? 'Бүх төрлийн'
-                : 'Бүх төрлийн'
-            }
+            value={formatFoodStyle(profile?.food_style)}
             onPress={() => router.push('/settings/preferences')}
           />
           <SettingsRow

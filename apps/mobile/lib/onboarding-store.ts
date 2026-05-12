@@ -7,7 +7,7 @@ interface OnboardingData {
   height_cm?: number
   activity_level?: string
   goal?: string
-  food_style?: string
+  food_styles?: string[]
   skill_level?: string
   household_size?: number
   allergies?: string[]

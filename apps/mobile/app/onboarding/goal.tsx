@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
+import { useGoBack } from '@/hooks/useGoBack'
 import { useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 
@@ -44,6 +45,7 @@ const GOALS: { value: Goal; emoji: string; title: string; features: string[] }[]
 
 export default function GoalScreen() {
   const router = useRouter()
+  const goBack = useGoBack()
   const { data, setData } = useOnboardingStore()
   const [goal, setGoal] = useState<Goal>((data.goal as Goal | undefined) ?? 'maintain')
 
@@ -59,7 +61,7 @@ export default function GoalScreen() {
       title="Юу хийхийг хүсэж байна вэ?"
       subtitle="Зорилгод тохирсон жор, хооллолтын санал болгоно"
       onNext={handleContinue}
-      onBack={() => router.back()}
+      onBack={goBack}
     >
       <ScrollView
         style={{ flex: 1 }}

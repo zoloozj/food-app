@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 
 import { IngredientForm } from "@/components/admin/ingredient/IngredientForm";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import type { Ingredient } from "@/types/database";
 
 export default async function EditIngredientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { data: ingredient } = await supabase.from("ingredients").select("*").eq("id", id).single();
 
   if (!ingredient) {

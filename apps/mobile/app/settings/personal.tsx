@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 
 import { SettingsForm } from '@/components/settings/SettingsForm'
+import { useGoBack } from '@/hooks/useGoBack'
 import { supabase } from '@/lib/supabase'
 import { Theme } from '@/lib/theme'
 
@@ -26,7 +26,7 @@ function parseNumber(value: string): number | null {
 }
 
 export default function PersonalSettings() {
-  const router = useRouter()
+  const goBack = useGoBack()
   const queryClient = useQueryClient()
 
   const [age, setAge] = useState('')
@@ -81,7 +81,7 @@ export default function PersonalSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-profile'] })
-      router.back()
+      goBack()
     },
   })
 

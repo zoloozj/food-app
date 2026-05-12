@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
+import { useGoBack } from '@/hooks/useGoBack'
 import { useState } from 'react'
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 
@@ -31,6 +32,7 @@ function parseNum(val: string, min: number, max: number): number | undefined {
 
 export default function PersonalScreen() {
   const router = useRouter()
+  const goBack = useGoBack()
   const { data, setData } = useOnboardingStore()
 
   const [gender, setGender] = useState<Gender | undefined>(data.gender)
@@ -76,7 +78,7 @@ export default function PersonalScreen() {
       title="Танай тухай"
       subtitle="Илчлэг, тэжээллэг чанарыг тооцоход хэрэгтэй"
       onNext={handleContinue}
-      onBack={() => router.back()}
+      onBack={goBack}
       nextDisabled={!canContinue}
     >
       <ScrollView

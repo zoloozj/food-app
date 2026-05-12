@@ -29,6 +29,7 @@ export function normalizeUserContext(value: unknown): UserContext | null {
     conditions: toStringArray(user.conditions),
     allergies: toStringArray(user.allergies),
     activityLevel: typeof user.activityLevel === "string" ? user.activityLevel : "medium",
+    foodStyles: toStringArray(user.foodStyles),
   };
 }
 

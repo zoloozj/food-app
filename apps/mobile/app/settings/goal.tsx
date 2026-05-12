@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
 import { SettingsForm } from '@/components/settings/SettingsForm'
+import { useGoBack } from '@/hooks/useGoBack'
 import { supabase } from '@/lib/supabase'
 import { Theme } from '@/lib/theme'
 
@@ -20,7 +20,7 @@ const GOALS = [
 ]
 
 export default function GoalSettings() {
-  const router = useRouter()
+  const goBack = useGoBack()
   const queryClient = useQueryClient()
   const [goal, setGoal] = useState<string | null>(null)
 
@@ -58,7 +58,7 @@ export default function GoalSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-profile'] })
-      router.back()
+      goBack()
     },
   })
 

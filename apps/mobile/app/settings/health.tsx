@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
 import { SettingsForm } from '@/components/settings/SettingsForm'
+import { useGoBack } from '@/hooks/useGoBack'
 import { supabase } from '@/lib/supabase'
 import { Theme } from '@/lib/theme'
 
@@ -22,7 +22,7 @@ const CONDITIONS = [
 ]
 
 export default function HealthSettings() {
-  const router = useRouter()
+  const goBack = useGoBack()
   const queryClient = useQueryClient()
   const [conditions, setConditions] = useState<string[]>([])
 
@@ -68,7 +68,7 @@ export default function HealthSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-profile'] })
-      router.back()
+      goBack()
     },
   })
 
