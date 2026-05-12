@@ -5,7 +5,9 @@
       "Bash(Get-ChildItem -Path \"c:\\\\Users\\\\zoljargal.b\\\\Desktop\\\\food-app\" -Directory)",
       "Bash(Select-Object Name)",
       "Bash(npx supabase *)",
-      "Bash(node -e ' *)"
+      "Bash(node -e ' *)",
+      "Bash(Get-ChildItem -Path \"c:\\\\Users\\\\zoljargal.b\\\\Desktop\\\\food-app\\\\apps\\\\mobile\" -Recurse -File)",
+      "Bash(Format-Table FullName)"
     ]
   }
 }
