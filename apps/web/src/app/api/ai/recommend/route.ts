@@ -102,6 +102,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Хүсэлт буруу байна" }, { status: 400 });
   }
 
+  const mealType = body.meal_type;
+  const ctx = userContext;
+
   const baseSelect = "id, name_mn, meal_type, calories, protein_g, carbs_g, fat_g, suitable_for, avoid_if, prep_minutes, difficulty, image_url, description_mn";
 
   function buildQuery() {
@@ -109,9 +112,9 @@ export async function POST(request: NextRequest) {
       .from("recipes")
       .select(baseSelect)
       .eq("is_published", true)
-      .eq("meal_type", body.meal_type);
-    if (userContext.conditions.length > 0) {
-      q = q.filter("avoid_if", "not.ov", `{${userContext.conditions.join(",")}}`);
+      .eq("meal_type", mealType);
+    if (ctx.conditions.length > 0) {
+      q = q.filter("avoid_if", "not.ov", `{${ctx.conditions.join(",")}}`);
     }
     return q;
   }

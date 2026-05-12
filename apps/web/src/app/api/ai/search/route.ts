@@ -147,16 +147,6 @@ export async function POST(request: NextRequest) {
   const maxResults = isPro ? 10 : 3;
   const requestedLimit = normalizeLimit(body.limit, maxResults);
 
-  // ── Fetch user's dietary preferences ──────────────────────────────────────
-  const { data: profileRow } = await supabase
-    .from("user_profiles")
-    .select("food_style")
-    .eq("id", user.id)
-    .single();
-  const foodStyleSet = new Set(
-    (profileRow?.food_style ?? "").split(",").map((s: string) => s.trim()).filter(Boolean),
-  );
-
   // ── Generate query embedding ───────────────────────────────────────────────
   const openAiApiKey = process.env.OPENAI_API_KEY;
   if (!openAiApiKey) {
@@ -251,9 +241,8 @@ export async function POST(request: NextRequest) {
     .select("food_style")
     .eq("id", user.id)
     .single();
-  const foodStyleSet = new Set(
-    (profileRow?.food_style ?? "").split(",").map((s: string) => s.trim()).filter(Boolean),
-  );
+  const rawFoodStyle = (profileRow as { food_style?: string | null } | null)?.food_style ?? "";
+  const foodStyleSet = new Set(rawFoodStyle.split(",").map((s) => s.trim()).filter(Boolean));
 
   let results = allResults;
   if (foodStyleSet.has("vegan")) {
