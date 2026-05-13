@@ -1,12 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useFonts } from 'expo-font'
 import { Stack, useRouter, useSegments } from 'expo-router'
+import * as SplashScreen from 'expo-splash-screen'
 import { useEffect, useRef } from 'react'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { Theme } from '../lib/theme'
 import { supabase } from '../lib/supabase'
+
+// Native splash screen-ийг font дуусах хүртэл харуулсан хэвээр байлга.
+// Үүнгүйгээр font ачаалах (~100-300ms) үед `return null` нь Expo Router-г
+// алфавитын дарааллаар эхний route болох (auth)/login-г товч харуулдаг.
+SplashScreen.preventAutoHideAsync().catch(() => {})
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -32,8 +38,9 @@ function AuthGuard() {
       const inOnboarding = seg === 'onboarding'
 
       if (!session) {
-        // Allow guests to browse — no forced redirect to login
-        if (inOnboarding) router.replace('/(tabs)')
+        // Guest хэрэглэгч tabs-д чөлөөтэй байна, гэхдээ (auth) эсвэл
+        // onboarding дотор байвал tabs руу буцаана.
+        if (inAuth || inOnboarding) router.replace('/(tabs)')
         return
       }
 
@@ -99,6 +106,12 @@ export default function RootLayout() {
     'Inter-Medium': require('../assets/fonts/Inter_24pt-Medium.ttf'),
     'Inter-Semibold': require('../assets/fonts/Inter_24pt-SemiBold.ttf'),
   })
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync().catch(() => {})
+    }
+  }, [fontsLoaded, fontError])
 
   if (!fontsLoaded && !fontError) return null
 
