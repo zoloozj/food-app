@@ -48,6 +48,7 @@ export async function GET(request: NextRequest) {
   const mealType = searchParams.get("meal_type");
   const category = searchParams.get("category");
   const suitableFor = searchParams.get("suitable_for");
+  const q = searchParams.get("q")?.trim() || null;
   const limit = parseLimit(searchParams.get("limit"));
   const sort = parseSort(searchParams.get("sort"));
   const fallback = searchParams.get("fallback") !== "false";
@@ -58,6 +59,10 @@ export async function GET(request: NextRequest) {
       .select(RECIPE_SELECT)
       .eq("is_published", true)
       .limit(limit);
+
+    if (q) {
+      query = query.ilike("name_mn", `%${q}%`);
+    }
 
     if (suitableFor) {
       query = query.contains("suitable_for", [suitableFor]);

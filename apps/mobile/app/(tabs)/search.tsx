@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { RecipeCardLarge } from '@/components/RecipeCardLarge'
 import { Badge } from '@/components/ui/Badge'
 import api from '@/lib/api'
+import { supabase } from '@/lib/supabase'
 import { Theme } from '@/lib/theme'
 import type { SearchRecipeResult } from '@/hooks/useSemanticSearch'
 import type { Recipe } from '@/lib/types'
@@ -73,6 +74,12 @@ function getCategoryLabel(id: string): string {
 
 export default function SearchScreen() {
   const params = useLocalSearchParams<{ category?: string }>()
+
+  const { data: session } = useQuery({
+    queryKey: ['session'],
+    queryFn: () => supabase.auth.getSession().then((r) => r.data.session),
+    staleTime: Infinity,
+  })
 
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
@@ -141,11 +148,18 @@ export default function SearchScreen() {
     isError: aiError,
   } = useMutation({
     mutationFn: async (searchText: string) => {
-      const res = await api.post<SearchResponse>('/api/ai/search', {
-        query: searchText,
-        limit: 10,
+      if (session) {
+        const res = await api.post<SearchResponse>('/api/ai/search', {
+          query: searchText,
+          limit: 10,
+        })
+        return (res.data.recipes ?? []) as SearchRecipeResult[]
+      }
+      // Guest: basic text search via public /api/recipes
+      const res = await api.get<RecipesResponse>('/api/recipes', {
+        params: { q: searchText, limit: 10, sort: 'popular' },
       })
-      return res.data.recipes ?? []
+      return getRecipes(res.data) as unknown as SearchRecipeResult[]
     },
     onSuccess: (data) => {
       setAiResults(data)

@@ -3,14 +3,13 @@ import { useFonts } from 'expo-font'
 import { Stack, useRouter, useSegments } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { Theme } from '../lib/theme'
 import { supabase } from '../lib/supabase'
 
-// Splash-ийг font болон auth хоёулаа бэлэн болтол нуухгүй байлга.
-// Үүнгүйгээр font/auth-аас өмнө (auth)/login screen мөчид харагддаг.
 SplashScreen.preventAutoHideAsync().catch(() => {})
 
 const queryClient = new QueryClient({
@@ -47,7 +46,7 @@ function AuthGuard({ onReady }: { onReady: () => void }) {
       const inOnboarding = seg === 'onboarding'
 
       if (!session) {
-        if (inAuth || inOnboarding) router.replace('/(tabs)')
+        if (seg !== '(tabs)' && seg !== '(auth)') router.replace('/(tabs)')
         return
       }
 
@@ -116,12 +115,11 @@ export default function RootLayout() {
   })
   const [authReady, setAuthReady] = useState(false)
   const handleAuthReady = useCallback(() => setAuthReady(true), [])
+  const isReady = (fontsLoaded || !!fontError) && authReady
 
   useEffect(() => {
-    if ((fontsLoaded || fontError) && authReady) {
-      SplashScreen.hideAsync().catch(() => {})
-    }
-  }, [fontsLoaded, fontError, authReady])
+    if (isReady) SplashScreen.hideAsync().catch(() => {})
+  }, [isReady])
 
   return (
     <ErrorBoundary>
@@ -138,6 +136,18 @@ export default function RootLayout() {
               }}
             />
           </Stack>
+          {!isReady ? (
+            <View
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundColor: Theme.colors.bg,
+              }}
+            />
+          ) : null}
         </SafeAreaProvider>
       </QueryClientProvider>
     </ErrorBoundary>
