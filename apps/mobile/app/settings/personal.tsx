@@ -124,6 +124,10 @@ export default function PersonalSettings() {
           <Pressable
             key={item.id}
             onPress={() => setActivity(item.id)}
+            accessibilityLabel={`${item.title}: ${item.desc}`}
+            accessibilityRole="button"
+            accessibilityHint="Идэвхжилийн түвшин сонгох"
+            accessibilityState={{ selected: active }}
             style={({ pressed }) => ({
               backgroundColor: active ? Theme.colors.primaryLight : Theme.colors.surface,
               borderRadius: Theme.radius.lg,
@@ -207,6 +211,8 @@ function FormField({
           placeholder={placeholder}
           placeholderTextColor={Theme.colors.textMuted}
           keyboardType="numeric"
+          accessibilityLabel={label}
+          accessibilityHint={`${unit} оруулна уу`}
           style={{
             flex: 1,
             fontSize: Theme.font.lg,

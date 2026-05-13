@@ -143,6 +143,8 @@ export default function RecipeDetailScreen() {
         </Text>
         <Pressable
           onPress={() => void refetch()}
+          accessibilityLabel="Дахин оролдох"
+          accessibilityRole="button"
           style={{ borderRadius: Theme.radius.md, backgroundColor: Theme.colors.primary, paddingHorizontal: 18, paddingVertical: 12 }}
         >
           <Text style={{ fontSize: 14, fontFamily: Theme.font.familyMedium, color: '#fff' }}>Дахин оролдох</Text>
@@ -182,6 +184,7 @@ export default function RecipeDetailScreen() {
               source={{ uri: recipe.image_url }}
               style={{ width: '100%', height: '100%' }}
               contentFit="cover"
+              accessibilityLabel={`${recipe.name_mn} хоолны зураг`}
             />
           ) : (
             <View style={{
@@ -211,6 +214,8 @@ export default function RecipeDetailScreen() {
             }}>
               <Pressable
                 onPress={() => goBack()}
+                accessibilityLabel="Буцах"
+                accessibilityRole="button"
                 style={{
                   width: 40, height: 40, borderRadius: 20,
                   backgroundColor: 'rgba(255,255,255,0.95)',
@@ -229,6 +234,8 @@ export default function RecipeDetailScreen() {
                 </View>
                 <Pressable
                   onPress={handleShare}
+                  accessibilityLabel="Жор хуваалцах"
+                  accessibilityRole="button"
                   style={{
                     width: 40, height: 40, borderRadius: 20,
                     backgroundColor: 'rgba(255,255,255,0.95)',
@@ -316,6 +323,9 @@ export default function RecipeDetailScreen() {
             <Pressable
               onPress={() => setPortion((p) => Math.max(1, p - 1))}
               disabled={portion <= 1}
+              accessibilityLabel="Хэмжээ хасах"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: portion <= 1 }}
               style={{
                 width: 36, height: 36, borderRadius: 18,
                 backgroundColor: Theme.colors.surface,
@@ -327,6 +337,8 @@ export default function RecipeDetailScreen() {
             </Pressable>
             <Pressable
               onPress={() => setPortion((p) => Math.min(20, p + 1))}
+              accessibilityLabel="Хэмжээ нэмэх"
+              accessibilityRole="button"
               style={{
                 width: 36, height: 36, borderRadius: 18,
                 backgroundColor: Theme.colors.primary,
@@ -439,6 +451,10 @@ export default function RecipeDetailScreen() {
                   <Pressable
                     key={key}
                     onPress={() => toggleIngredient(key)}
+                    accessibilityLabel={`${ing.ingredient_name}: ${formatAmount(ing.amount, portion)} ${ing.unit}`}
+                    accessibilityRole="button"
+                    accessibilityHint={checked ? 'Тэмдэглэгдсэн. Болиулахын тулд дар' : 'Орцыг тэмдэглэх'}
+                    accessibilityState={{ checked }}
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
@@ -512,6 +528,8 @@ export default function RecipeDetailScreen() {
                     {step.duration_minutes && (
                       <Pressable
                         onPress={() => setTimerMinutes(step.duration_minutes)}
+                        accessibilityLabel={`Таймер тавих: ${step.duration_minutes} минут`}
+                        accessibilityRole="button"
                         style={({ pressed }) => ({
                           height: 36, alignSelf: 'flex-start',
                           flexDirection: 'row', alignItems: 'center', gap: 6,

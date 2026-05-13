@@ -83,6 +83,10 @@ export default function GoalSettings() {
           <Pressable
             key={item.id}
             onPress={() => setGoal(item.id)}
+            accessibilityLabel={`${item.title}: ${item.desc}`}
+            accessibilityRole="button"
+            accessibilityHint="Зорилго сонгох"
+            accessibilityState={{ selected: active }}
             style={({ pressed }) => ({
               backgroundColor: active ? Theme.colors.primaryLight : Theme.colors.surface,
               borderRadius: Theme.radius.lg,

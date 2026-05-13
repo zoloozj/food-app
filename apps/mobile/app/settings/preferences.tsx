@@ -127,6 +127,10 @@ export default function PreferencesSettings() {
             <Pressable
               key={item.id}
               onPress={() => toggleFoodStyle(item.id)}
+              accessibilityLabel={item.label}
+              accessibilityRole="button"
+              accessibilityHint={active ? 'Сонгогдсон, дарж болиулна' : 'Дарж сонгоно'}
+              accessibilityState={{ selected: active }}
               style={({ pressed }) => ({
                 backgroundColor: active ? Theme.colors.primaryLight : Theme.colors.surface,
                 borderRadius: Theme.radius.full,
@@ -162,6 +166,10 @@ export default function PreferencesSettings() {
           <Pressable
             key={item.id}
             onPress={() => setSkillLevel(item.id)}
+            accessibilityLabel={`${item.label}: ${item.desc}`}
+            accessibilityRole="button"
+            accessibilityHint="Хоол хийх ур чадварын түвшин сонгох"
+            accessibilityState={{ selected: active }}
             style={({ pressed }) => ({
               backgroundColor: active ? Theme.colors.primaryLight : Theme.colors.surface,
               borderRadius: Theme.radius.lg,
@@ -219,6 +227,8 @@ export default function PreferencesSettings() {
             keyboardType="numeric"
             placeholder="1"
             placeholderTextColor={Theme.colors.textMuted}
+            accessibilityLabel="Гэр бүлийн хэмжээ"
+            accessibilityHint="Хэдэн хүний хоол хийдгийг оруулна уу"
             style={{
               flex: 1,
               fontSize: Theme.font.lg,
@@ -249,6 +259,10 @@ export default function PreferencesSettings() {
               <Pressable
                 key={item.id}
                 onPress={() => toggleAllergy(item.id)}
+                accessibilityLabel={item.label}
+                accessibilityRole="button"
+                accessibilityHint={active ? 'Сонгогдсон, дарж болиулна' : 'Дарж сонгоно'}
+                accessibilityState={{ checked: active }}
                 style={({ pressed }) => ({
                   backgroundColor: active ? '#FEE2E2' : Theme.colors.surface,
                   borderRadius: Theme.radius.full,

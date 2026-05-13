@@ -102,6 +102,10 @@ export default function HealthSettings() {
           <Pressable
             key={item.id}
             onPress={() => toggle(item.id)}
+            accessibilityLabel={`${item.label}: ${item.desc}`}
+            accessibilityRole="button"
+            accessibilityHint={active ? 'Сонгогдсон, дарж болиулна' : 'Дарж сонгоно'}
+            accessibilityState={{ checked: active }}
             style={({ pressed }) => ({
               backgroundColor: active ? Theme.colors.primaryLight : Theme.colors.surface,
               borderRadius: Theme.radius.lg,

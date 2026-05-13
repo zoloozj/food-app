@@ -103,6 +103,10 @@ export default function PersonalScreen() {
               <Pressable
                 key={option.value}
                 onPress={() => setGender(option.value)}
+                accessibilityLabel={option.label}
+                accessibilityRole="button"
+                accessibilityHint="Хүйсийн сонголт"
+                accessibilityState={{ selected: gender === option.value }}
                 style={({ pressed }) => ({
                   flex: 1,
                   height: 46,
@@ -181,6 +185,10 @@ export default function PersonalScreen() {
             <Pressable
               key={item.value}
               onPress={() => setActivity(item.value)}
+              accessibilityLabel={`${item.title}: ${item.desc}`}
+              accessibilityRole="button"
+              accessibilityHint={selected ? 'Сонгогдсон' : 'Идэвхжилийн түвшин сонгох'}
+              accessibilityState={{ selected }}
               style={({ pressed }) => ({
                 backgroundColor: selected ? Theme.colors.primaryLight : Theme.colors.surface,
                 borderRadius: Theme.radius.lg,
@@ -273,6 +281,8 @@ function FormField({
           placeholder={placeholder}
           placeholderTextColor={Theme.colors.textMuted}
           keyboardType={keyboardType}
+          accessibilityLabel={label}
+          accessibilityHint={`${unit} оруулна уу`}
           style={{
             flex: 1,
             fontSize: Theme.font.lg,

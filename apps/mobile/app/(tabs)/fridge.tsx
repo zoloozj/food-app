@@ -145,10 +145,15 @@ export default function FridgeScreen() {
             returnKeyType="done"
             style={styles.input}
             value={inputText}
+            accessibilityLabel="Орц оруулах"
+            accessibilityHint="Орц нэмэхийн тулд нэрийг оруулаад нэмэх товч дарна уу"
           />
           <Pressable
             onPress={handleInputSubmit}
             style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+            accessibilityLabel="Орц нэмэх"
+            accessibilityRole="button"
+            accessibilityHint="Оруулсан орцыг жагсаалтад нэмнэ"
           >
             <Text style={styles.addButtonText}>+</Text>
           </Pressable>
@@ -161,6 +166,8 @@ export default function FridgeScreen() {
               key={name}
               onPress={() => addIngredient(name)}
               style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+              accessibilityLabel={`${name} нэмэх`}
+              accessibilityRole="button"
             >
               <Text style={styles.chipText}>{name}</Text>
             </Pressable>
@@ -177,6 +184,9 @@ export default function FridgeScreen() {
                   key={name}
                   onPress={() => removeIngredient(name)}
                   style={styles.selectedChip}
+                  accessibilityLabel={`${name} хасах`}
+                  accessibilityRole="button"
+                  accessibilityHint="Жагсаалтаас орцыг хасна"
                 >
                   <Text style={styles.selectedChipText}>{name}</Text>
                   <Text style={styles.removeIcon}> ✕</Text>
@@ -255,6 +265,9 @@ export default function FridgeScreen() {
             (selected.length === 0 || loading) && styles.searchButtonDisabled,
             pressed && styles.pressed,
           ]}
+          accessibilityLabel={selected.length === 0 ? 'Орц сонгоно уу' : `${selected.length} орцоор жор хайх`}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: selected.length === 0 || loading, busy: loading }}
         >
           {loading ? (
             <ActivityIndicator color="#FFFFFF" />

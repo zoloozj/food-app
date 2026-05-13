@@ -365,8 +365,15 @@ export default function ProfileScreen() {
             setPwdInput('')
             setPwdError('')
           }}
+          accessibilityLabel="Цонх хаах"
+          accessibilityRole="button"
         >
-          <Pressable onPress={() => {}} style={{ backgroundColor: Theme.colors.bg, borderRadius: Theme.radius.xl, padding: Theme.space.xl }}>
+          <Pressable
+            onPress={() => {}}
+            style={{ backgroundColor: Theme.colors.bg, borderRadius: Theme.radius.xl, padding: Theme.space.xl }}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
             <View style={{ alignItems: 'center', marginBottom: Theme.space.lg }}>
               <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: Theme.colors.primaryLight, justifyContent: 'center', alignItems: 'center', marginBottom: Theme.space.md }}>
                 <Ionicons name={biometricIcon} size={28} color={Theme.colors.primary} />
@@ -386,6 +393,8 @@ export default function ProfileScreen() {
               placeholderTextColor={Theme.colors.textMuted}
               secureTextEntry
               autoFocus
+              accessibilityLabel="Нууц үг"
+              accessibilityHint={`${biometricLabel} идэвхжүүлэхийн тулд нууц үгээ оруулна уу`}
               style={{
                 height: 52,
                 borderWidth: 1,
@@ -410,6 +419,8 @@ export default function ProfileScreen() {
             <View style={{ flexDirection: 'row', gap: Theme.space.sm, marginTop: Theme.space.sm }}>
               <Pressable
                 onPress={() => { setPwdModalVisible(false); setPwdInput(''); setPwdError('') }}
+                accessibilityLabel="Цуцлах"
+                accessibilityRole="button"
                 style={({ pressed }) => ({
                   flex: 1, height: 48, borderRadius: Theme.radius.lg,
                   backgroundColor: pressed ? Theme.colors.surfaceMuted : Theme.colors.surface,
@@ -422,6 +433,9 @@ export default function ProfileScreen() {
               <Pressable
                 onPress={() => void handleEnableBiometric()}
                 disabled={pwdLoading}
+                accessibilityLabel="Идэвхжүүлэх"
+                accessibilityRole="button"
+                accessibilityState={{ disabled: pwdLoading, busy: pwdLoading }}
                 style={({ pressed }) => ({
                   flex: 1, height: 48, borderRadius: Theme.radius.lg,
                   backgroundColor: pressed ? Theme.colors.primaryDark : Theme.colors.primary,
@@ -492,6 +506,9 @@ function SettingsRow({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityLabel={value ? `${label}: ${value}` : label}
+      accessibilityRole="button"
+      accessibilityHint="Тохируулах хуудас руу очно"
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',

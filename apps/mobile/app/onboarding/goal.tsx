@@ -75,6 +75,10 @@ export default function GoalScreen() {
               <Pressable
                 key={item.value}
                 onPress={() => setGoal(item.value)}
+                accessibilityLabel={`${item.title}: ${item.features.join(', ')}`}
+                accessibilityRole="button"
+                accessibilityHint={selected ? 'Сонгогдсон' : 'Энэ зорилгыг сонгох'}
+                accessibilityState={{ selected }}
                 style={({ pressed }) => ({
                   width: '47%',
                   minHeight: 150,

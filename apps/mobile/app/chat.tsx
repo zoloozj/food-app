@@ -128,6 +128,8 @@ export default function ChatScreen() {
       >
         <Pressable
           onPress={() => goBack()}
+          accessibilityLabel="Буцах"
+          accessibilityRole="button"
           style={({ pressed }) => ({
             width: 40,
             height: 40,
@@ -178,6 +180,10 @@ export default function ChatScreen() {
         <Pressable
           onPress={handleClear}
           disabled={isEmpty}
+          accessibilityLabel="Чат цэвэрлэх"
+          accessibilityRole="button"
+          accessibilityHint="Бүх мессежийг устгана"
+          accessibilityState={{ disabled: isEmpty }}
           style={({ pressed }) => ({
             width: 40,
             height: 40,
@@ -284,7 +290,12 @@ export default function ChatScreen() {
                 >
                   {errorMessage}
                 </Text>
-                <Pressable onPress={clearError} hitSlop={8}>
+                <Pressable
+                  onPress={clearError}
+                  hitSlop={8}
+                  accessibilityLabel="Алдааны мэдэгдэл хаах"
+                  accessibilityRole="button"
+                >
                   <Ionicons
                     name="close"
                     size={16}
@@ -326,6 +337,8 @@ export default function ChatScreen() {
               placeholderTextColor={Theme.colors.textMuted}
               multiline
               editable={!isStreaming}
+              accessibilityLabel="Мессеж бичих"
+              accessibilityHint="AI зөвлөгчид хоолтой холбоотой асуулт бичнэ үү"
               style={{
                 flex: 1,
                 fontSize: Theme.font.base,
@@ -339,6 +352,10 @@ export default function ChatScreen() {
             <Pressable
               onPress={handleSend}
               disabled={!canSend}
+              accessibilityLabel="Илгээх"
+              accessibilityRole="button"
+              accessibilityHint="Мессежийг AI зөвлөгчид илгээнэ"
+              accessibilityState={{ disabled: !canSend, busy: isStreaming }}
               style={{
                 width: 32,
                 height: 32,
@@ -446,6 +463,10 @@ function EmptyState({
             key={question}
             onPress={() => onSuggestionTap(question)}
             disabled={disabled}
+            accessibilityLabel={cleanSuggestion(question)}
+            accessibilityRole="button"
+            accessibilityHint="Энэ асуултыг AI-д илгээнэ"
+            accessibilityState={{ disabled }}
             style={({ pressed }) => ({
               backgroundColor: pressed ? Theme.colors.primaryLight : Theme.colors.surface,
               borderRadius: Theme.radius.md,

@@ -164,6 +164,8 @@ export default function LoginScreen() {
               <Image
                 source={require('../../assets/icon.png')}
                 style={{ width: 64, height: 64, borderRadius: Theme.radius.lg }}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
               />
             </View>
             <Text
@@ -187,6 +189,10 @@ export default function LoginScreen() {
               <Pressable
                 onPress={() => void handleBiometricLogin()}
                 disabled={biometricLoading || loading}
+                accessibilityLabel={`${biometricLabel}-ээр нэвтрэх`}
+                accessibilityRole="button"
+                accessibilityHint="Хадгалсан биометрик мэдээллээр нэвтэрнэ"
+                accessibilityState={{ disabled: biometricLoading || loading, busy: biometricLoading }}
                 style={({ pressed }) => ({
                   width: 80,
                   height: 80,
@@ -242,6 +248,8 @@ export default function LoginScreen() {
               onChangeText={setEmail}
               placeholder="Имэйл"
               placeholderTextColor={Theme.colors.textMuted}
+              accessibilityLabel="Имэйл хаяг"
+              accessibilityHint="Бүртгэлтэй имэйл хаягаа оруулна уу"
               style={{
                 height: 52,
                 borderWidth: 1,
@@ -262,6 +270,8 @@ export default function LoginScreen() {
               placeholderTextColor={Theme.colors.textMuted}
               returnKeyType="done"
               secureTextEntry
+              accessibilityLabel="Нууц үг"
+              accessibilityHint="Бүртгэлтэй нууц үгээ оруулна уу"
               style={{
                 height: 52,
                 borderWidth: 1,
@@ -284,6 +294,10 @@ export default function LoginScreen() {
             <Pressable
               disabled={loading || biometricLoading}
               onPress={() => void handleSubmit()}
+              accessibilityLabel="Нэвтрэх"
+              accessibilityRole="button"
+              accessibilityHint="Имэйл болон нууц үгээр системд нэвтэрнэ"
+              accessibilityState={{ disabled: loading || biometricLoading, busy: loading }}
               style={({ pressed }) => ({
                 height: 52,
                 alignItems: 'center',
@@ -321,7 +335,12 @@ export default function LoginScreen() {
               <Text style={{ fontSize: Theme.font.sm, color: Theme.colors.textSecondary }}>
                 Бүртгэлгүй юу?
               </Text>
-              <Pressable onPress={() => router.push('/(auth)/signup')}>
+              <Pressable
+                onPress={() => router.push('/(auth)/signup')}
+                accessibilityLabel="Бүртгүүлэх"
+                accessibilityRole="link"
+                accessibilityHint="Шинэ бүртгэл үүсгэх хуудас руу очно"
+              >
                 <Text
                   style={{
                     fontSize: Theme.font.sm,
@@ -337,6 +356,9 @@ export default function LoginScreen() {
             {/* Хадгалсан мэдээлэл устгах */}
             {hasSavedCredentials ? (
               <Pressable
+                accessibilityLabel="Хадгалсан нэвтрэлт устгах"
+                accessibilityRole="button"
+                accessibilityHint="Биометрикээр хадгалсан нэвтрэлтийн мэдээллийг устгана"
                 onPress={() => {
                   Alert.alert(
                     'Мэдээлэл устгах',

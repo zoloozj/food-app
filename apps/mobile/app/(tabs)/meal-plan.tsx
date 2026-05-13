@@ -204,6 +204,8 @@ export default function MealPlanScreen() {
         <Pressable
           style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: Theme.space.xl }}
           onPress={() => setShowProModal(false)}
+          accessibilityLabel="Цонх хаах"
+          accessibilityRole="button"
         >
           <Pressable
             style={{
@@ -215,6 +217,8 @@ export default function MealPlanScreen() {
               gap: Theme.space.md,
             }}
             onPress={() => {}}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
           >
             <View
               style={{
@@ -237,6 +241,8 @@ export default function MealPlanScreen() {
             </Text>
             <Pressable
               onPress={() => setShowProModal(false)}
+              accessibilityLabel="Ойлголоо"
+              accessibilityRole="button"
               style={({ pressed }) => ({
                 marginTop: Theme.space.sm,
                 backgroundColor: Theme.colors.primary,
@@ -359,6 +365,9 @@ function ActivePlanView({
             <Pressable
               key={day.date}
               onPress={() => onDayChange(index)}
+              accessibilityLabel={`${index + 1}-р өдөр, ${dayLabel}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isActive }}
               style={{
                 width: 50,
                 height: 64,
@@ -414,6 +423,9 @@ function ActivePlanView({
                 onPress={() => {
                   if (meal?.recipe_id) router.push(`/recipe/${meal.recipe_id}`)
                 }}
+                accessibilityLabel={`${labels[mealType]}: ${meal?.name_mn ?? 'Жор байхгүй'}`}
+                accessibilityRole="button"
+                accessibilityHint={meal?.recipe_id ? 'Жорыг дэлгэрэнгүй харах' : undefined}
                 style={({ pressed }) => ({
                   backgroundColor: Theme.colors.surface,
                   borderRadius: Theme.radius.lg,

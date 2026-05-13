@@ -46,3 +46,12 @@ yarn-error.log*
 # Supabase local dev (keep migrations, ignore local state)
 supabase/.temp/
 supabase/.branches/
+
+# EAS / store credentials — never commit these
+apps/mobile/play-store-key.json
+play-store-key.json
+*.p8
+*.p12
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist

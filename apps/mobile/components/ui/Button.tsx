@@ -12,6 +12,7 @@ interface Props {
   disabled?: boolean
   icon?: React.ReactNode
   fullWidth?: boolean
+  accessibilityHint?: string
 }
 
 export function Button({
@@ -23,6 +24,7 @@ export function Button({
   disabled = false,
   icon,
   fullWidth = false,
+  accessibilityHint,
 }: Props) {
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
@@ -51,6 +53,10 @@ export function Button({
     <Pressable
       onPress={handlePress}
       disabled={disabled || loading}
+      accessibilityLabel={title}
+      accessibilityRole="button"
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',

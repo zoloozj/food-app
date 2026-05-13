@@ -133,6 +133,8 @@ export default function SignupScreen() {
               <Image
                 source={require('../../assets/icon.png')}
                 style={{ width: 64, height: 64, borderRadius: Theme.radius.lg }}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
               />
             </View>
             <Text
@@ -166,6 +168,8 @@ export default function SignupScreen() {
               placeholderTextColor={Theme.colors.textMuted}
               style={inputStyle}
               value={email}
+              accessibilityLabel="Имэйл хаяг"
+              accessibilityHint="Шинэ бүртгэлд ашиглах имэйл хаягаа оруулна уу"
             />
             <TextInput
               autoComplete="new-password"
@@ -175,6 +179,8 @@ export default function SignupScreen() {
               secureTextEntry
               style={inputStyle}
               value={password}
+              accessibilityLabel="Нууц үг"
+              accessibilityHint="Хамгийн багадаа 8 тэмдэгт бүхий нууц үг оруулна уу"
             />
             <TextInput
               autoComplete="new-password"
@@ -186,6 +192,8 @@ export default function SignupScreen() {
               secureTextEntry
               style={inputStyle}
               value={confirmPassword}
+              accessibilityLabel="Нууц үг давтах"
+              accessibilityHint="Дээр оруулсан нууц үгээ дахин оруулж баталгаажуулна уу"
             />
 
             {error ? (
@@ -217,6 +225,10 @@ export default function SignupScreen() {
             <Pressable
               disabled={loading}
               onPress={handleSubmit}
+              accessibilityLabel="Бүртгэл үүсгэх"
+              accessibilityRole="button"
+              accessibilityHint="Имэйл болон нууц үгээр шинэ бүртгэл үүсгэнэ"
+              accessibilityState={{ disabled: loading, busy: loading }}
               style={({ pressed }) => ({
                 height: 52,
                 alignItems: 'center',
@@ -254,7 +266,12 @@ export default function SignupScreen() {
               <Text style={{ fontSize: Theme.font.sm, color: Theme.colors.textSecondary }}>
                 Бүртгэлтэй юу?
               </Text>
-              <Pressable onPress={() => router.replace('/(auth)/login')}>
+              <Pressable
+                onPress={() => router.replace('/(auth)/login')}
+                accessibilityLabel="Нэвтрэх"
+                accessibilityRole="link"
+                accessibilityHint="Нэвтрэх хуудас руу очно"
+              >
                 <Text
                   style={{
                     fontSize: Theme.font.sm,

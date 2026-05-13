@@ -260,6 +260,9 @@ export default function SearchScreen() {
             onChangeText={handleQueryChange}
             placeholder="AI-аар хайх: хүүхдэд тохирох амттай"
             placeholderTextColor={Theme.colors.textMuted}
+            accessibilityLabel="Жор хайх"
+            accessibilityHint="AI ашиглан жор хайхад үг эсвэл өгүүлбэр оруулна уу"
+            accessibilityRole="search"
             style={{
               flex: 1,
               fontSize: Theme.font.sm,
@@ -270,7 +273,12 @@ export default function SearchScreen() {
             returnKeyType="search"
           />
           {hasInput ? (
-            <Pressable onPress={clearAll} hitSlop={8}>
+            <Pressable
+              onPress={clearAll}
+              hitSlop={8}
+              accessibilityLabel="Хайлт цэвэрлэх"
+              accessibilityRole="button"
+            >
               <Ionicons name="close-circle" size={20} color={Theme.colors.textMuted} />
             </Pressable>
           ) : null}
@@ -291,6 +299,8 @@ export default function SearchScreen() {
               <Pressable
                 key={id}
                 onPress={() => handleCategoryTap(id)}
+                accessibilityLabel={`${getCategoryLabel(id)} ангилал хасах`}
+                accessibilityRole="button"
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -363,6 +373,10 @@ export default function SearchScreen() {
                 <Pressable
                   key={category.id}
                   onPress={() => handleCategoryTap(category.id)}
+                  accessibilityLabel={category.label}
+                  accessibilityRole="button"
+                  accessibilityHint={isActive ? 'Сонгогдсон. Болиулахын тулд дар' : 'Энэ ангилалаар шүүх'}
+                  accessibilityState={{ selected: isActive }}
                   style={({ pressed }) => ({
                     backgroundColor: isActive ? Theme.colors.primary : Theme.colors.surface,
                     borderRadius: Theme.radius.full,
@@ -411,6 +425,9 @@ export default function SearchScreen() {
                 <Pressable
                   key={suggestion}
                   onPress={() => handleSuggestedTap(suggestion)}
+                  accessibilityLabel={suggestion}
+                  accessibilityRole="button"
+                  accessibilityHint="Энэ хайлтын жишээг ашиглах"
                   style={({ pressed }) => ({
                     backgroundColor: pressed ? Theme.colors.primaryLight : Theme.colors.surface,
                     borderRadius: Theme.radius.full,

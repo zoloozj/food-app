@@ -128,6 +128,10 @@ export default function HealthScreen() {
                 <Pressable
                   key={option.value}
                   onPress={() => toggleCondition(option.value)}
+                  accessibilityLabel={option.label}
+                  accessibilityRole="button"
+                  accessibilityHint={checked ? 'Сонгосон. Болиулахын тулд дар' : 'Энэ нөхцөлийг сонгох'}
+                  accessibilityState={{ checked }}
                   style={({ pressed }) => ({
                     backgroundColor: checked ? Theme.colors.primaryLight : Theme.colors.surface,
                     borderRadius: Theme.radius.lg,

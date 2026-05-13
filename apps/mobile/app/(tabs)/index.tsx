@@ -156,6 +156,15 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Theme.colors.bg }} edges={['top']}>
+      {/* TEST: Remove this block after verifying ErrorBoundary works */}
+      {__DEV__ ? (
+        <Pressable
+          onPress={() => { throw new Error('ErrorBoundary test — remove me') }}
+          style={{ backgroundColor: '#DC2626', padding: 8, alignItems: 'center' }}
+        >
+          <Text style={{ color: '#fff', fontSize: 11 }}>⚠️ DEV: Test ErrorBoundary</Text>
+        </Pressable>
+      ) : null}
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -200,6 +209,9 @@ export default function HomeScreen() {
             </View>
             <Pressable
               onPress={() => router.push('/(tabs)/profile')}
+              accessibilityLabel="Профайл харах"
+              accessibilityRole="button"
+              accessibilityHint="Хувийн профайл хуудас руу очно"
               style={({ pressed }) => ({
                 width: 40,
                 height: 40,
@@ -253,7 +265,12 @@ export default function HomeScreen() {
                 {sectionSubtitle}
               </Text>
             </View>
-            <Pressable onPress={() => router.push('/(tabs)/search')}>
+            <Pressable
+              onPress={() => router.push('/(tabs)/search')}
+              accessibilityLabel="Бүгд харах"
+              accessibilityRole="link"
+              accessibilityHint="Бүх жорыг хайлтын хуудсаас харна"
+            >
               <Text
                 style={{
                   fontSize: Theme.font.sm,
@@ -288,6 +305,9 @@ export default function HomeScreen() {
         <View style={{ paddingHorizontal: Theme.space.xl, marginBottom: Theme.space.xl }}>
           <Pressable
             onPress={() => router.push('/chat')}
+            accessibilityLabel="AI зөвлөгч нээх"
+            accessibilityRole="button"
+            accessibilityHint="Хоолны асуулт асуух чат нээнэ"
             style={({ pressed }) => ({
               backgroundColor: Theme.colors.surface,
               borderRadius: Theme.radius.lg,
@@ -364,6 +384,9 @@ export default function HomeScreen() {
                     params: { category: category.id },
                   })
                 }
+                accessibilityLabel={category.label}
+                accessibilityRole="button"
+                accessibilityHint={`${category.label} ангилалын жоруудыг харах`}
                 style={({ pressed }) => ({
                   backgroundColor: pressed ? Theme.colors.primaryLight : Theme.colors.surface,
                   borderRadius: Theme.radius.lg,

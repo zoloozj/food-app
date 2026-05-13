@@ -7,7 +7,9 @@
       "Bash(npx supabase *)",
       "Bash(node -e ' *)",
       "Bash(Get-ChildItem -Path \"c:\\\\Users\\\\zoljargal.b\\\\Desktop\\\\food-app\\\\apps\\\\mobile\" -Recurse -File)",
-      "Bash(Format-Table FullName)"
+      "Bash(Format-Table FullName)",
+      "Bash(Select-String -Pattern \"eas\")",
+      "Bash(npm show *)"
     ]
   }
 }

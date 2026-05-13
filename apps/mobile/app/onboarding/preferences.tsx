@@ -104,6 +104,10 @@ export default function PreferencesScreen() {
               <Pressable
                 key={option.value}
                 onPress={() => toggleFoodStyle(option.value)}
+                accessibilityLabel={option.label}
+                accessibilityRole="button"
+                accessibilityHint={selected ? 'Сонгогдсон. Болиулахын тулд дар' : 'Хоолны хэв маяг сонгох'}
+                accessibilityState={{ selected }}
                 style={({ pressed }) => ({
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -146,6 +150,10 @@ export default function PreferencesScreen() {
                   setSkillLevel(option.value)
                   setSkillError(false)
                 }}
+                accessibilityLabel={`${option.title}: ${option.desc}`}
+                accessibilityRole="button"
+                accessibilityHint={selected ? 'Сонгогдсон' : 'Ур чадварын түвшин сонгох'}
+                accessibilityState={{ selected }}
                 style={({ pressed }) => ({
                   backgroundColor: selected ? Theme.colors.primaryLight : Theme.colors.surface,
                   borderRadius: Theme.radius.lg,
@@ -265,6 +273,9 @@ function StepperButton({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityLabel={icon === 'add' ? 'Нэмэх' : 'Хасах'}
+      accessibilityRole="button"
+      accessibilityHint="Гэр бүлийн хэмжээг өөрчлөх"
       style={({ pressed }) => ({
         width: 40,
         height: 40,
@@ -292,6 +303,10 @@ function CheckRow({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityHint={checked ? 'Сонгосон. Болиулахын тулд дар' : 'Харшлын сонголт нэмэх'}
+      accessibilityState={{ checked }}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
