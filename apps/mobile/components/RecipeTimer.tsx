@@ -1,4 +1,4 @@
-import { useKeepAwake } from 'expo-keep-awake'
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 
 import { hapticSelection } from '../lib/haptics'
 import { useEffect, useMemo, useState } from 'react'
@@ -17,8 +17,6 @@ function formatTime(totalSeconds: number): string {
 }
 
 export function RecipeTimer({ minutes, visible, onClose }: RecipeTimerProps) {
-  useKeepAwake('recipe-timer')
-
   const initialSeconds = useMemo(() => Math.max(1, Math.round(minutes * 60)), [minutes])
   const [remaining, setRemaining] = useState(initialSeconds)
   const [isRunning, setIsRunning] = useState(false)
@@ -27,7 +25,11 @@ export function RecipeTimer({ minutes, visible, onClose }: RecipeTimerProps) {
     if (visible) {
       setRemaining(initialSeconds)
       setIsRunning(false)
+      void activateKeepAwakeAsync('recipe-timer')
+    } else {
+      deactivateKeepAwake('recipe-timer')
     }
+    return () => { deactivateKeepAwake('recipe-timer') }
   }, [initialSeconds, visible])
 
   useEffect(() => {

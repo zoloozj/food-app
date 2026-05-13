@@ -21,6 +21,19 @@ import type { Recipe } from '@/lib/types'
 
 type MealType = 'breakfast' | 'lunch' | 'dinner'
 
+type UserProfile = {
+  id: string
+  email?: string
+  age: number | null
+  weight_kg: number | null
+  height_cm: number | null
+  goal: string | null
+  conditions: string[] | null
+  allergies: string[] | null
+  activity_level: string | null
+  food_style: string | null
+}
+
 type RecipesResponse = {
   recipes?: Recipe[]
   data?: Recipe[]
@@ -67,7 +80,7 @@ export default function HomeScreen() {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session?.user) return null
       const { data } = await supabase.from('user_profiles').select('*').eq('id', session.user.id).single()
-      return { ...data, email: session.user.email }
+      return data ? { ...(data as UserProfile), email: session.user.email } : null
     },
   })
 
