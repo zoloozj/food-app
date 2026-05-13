@@ -282,7 +282,7 @@ export async function POST(request: NextRequest) {
       ],
     });
 
-    logAiRequest(authUser.id, "/api/ai/chat").catch(console.error);
+    await logAiRequest(authUser.id, "/api/ai/chat").catch(console.error);
 
     const encoder = new TextEncoder();
     const readable = new ReadableStream({

@@ -169,15 +169,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Theme.colors.bg }} edges={['top']}>
-      {/* TEST: Remove this block after verifying ErrorBoundary works */}
-      {__DEV__ ? (
-        <Pressable
-          onPress={() => { throw new Error('ErrorBoundary test — remove me') }}
-          style={{ backgroundColor: '#DC2626', padding: 8, alignItems: 'center' }}
-        >
-          <Text style={{ color: '#fff', fontSize: 11 }}>⚠️ DEV: Test ErrorBoundary</Text>
-        </Pressable>
-      ) : null}
+      
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
