@@ -14,7 +14,7 @@ import { RecipeCheckboxGroup, type ConditionOption } from "@/components/admin/re
 import { formatRecipeCategory } from "@/lib/utils/format";
 import type { Recipe } from "@/types/database";
 
-const CATEGORY_ENUM = ["mongol", "vegan", "vegetarian", "italian", "asian", "indian", "fitness", "kids", "world"] as const;
+const CATEGORY_ENUM = ["mongol", "vegan", "vegetarian", "italian", "asian", "indian", "fitness", "kids", "world", "pastry", "drinks"] as const;
 
 const schema = z.object({
   name_mn: z.string().min(1, "Нэр оруулна уу"),

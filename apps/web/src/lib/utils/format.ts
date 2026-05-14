@@ -28,8 +28,8 @@ export function formatMealType(type: "breakfast" | "lunch" | "dinner" | "snack")
   return labels[type];
 }
 
-export function formatRecipeCategory(category: "mongol" | "vegan" | "vegetarian" | "italian" | "asian" | "indian" | "fitness" | "kids" | "world"): string {
-  const labels = {
+export function formatRecipeCategory(category: "mongol" | "vegan" | "vegetarian" | "italian" | "asian" | "indian" | "fitness" | "kids" | "world" | "pastry" | "drinks"): string {
+  const labels: Record<typeof category, string> = {
     mongol: "Монгол",
     vegan: "Vegan",
     vegetarian: "Цагаан хоол",
@@ -39,7 +39,9 @@ export function formatRecipeCategory(category: "mongol" | "vegan" | "vegetarian"
     fitness: "Фитнес",
     kids: "Хүүхдийн",
     world: "Дэлхийн",
-  } satisfies Record<typeof category, string>;
+    pastry: "Нарийн боов",
+    drinks: "Ундаа",
+  };
 
   return labels[category];
 }

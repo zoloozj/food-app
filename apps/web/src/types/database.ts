@@ -1,5 +1,5 @@
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
-export type RecipeCategory = "mongol" | "vegan" | "vegetarian" | "italian" | "asian" | "indian" | "fitness" | "kids" | "world";
+export type RecipeCategory = "mongol" | "vegan" | "vegetarian" | "italian" | "asian" | "indian" | "fitness" | "kids" | "world" | "pastry" | "drinks";
 export type Goal = "lose_weight" | "gain_weight" | "maintain" | "fitness";
 export type Difficulty = "easy" | "medium" | "hard";
 export type SubscriptionTier = "free" | "pro" | "business";
