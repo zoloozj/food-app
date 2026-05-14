@@ -11,6 +11,7 @@ type SearchRequestBody = {
   query?: string;
   meal_type?: string;
   difficulty?: string;
+  suitable_for?: string;
   limit?: number;
   categories?: string[];
 };
@@ -184,6 +185,9 @@ export async function POST(request: NextRequest) {
   const categoryFilter = Array.isArray(body.categories) && body.categories.length > 0
     ? body.categories.filter((c): c is string => typeof c === "string")
     : null;
+  const suitableForFilter = typeof body.suitable_for === "string" && body.suitable_for.trim()
+    ? body.suitable_for.trim()
+    : null;
 
   // ── Generate query embedding ───────────────────────────────────────────────
   const openAiApiKey = process.env.OPENAI_API_KEY;
@@ -241,19 +245,43 @@ export async function POST(request: NextRequest) {
 
   // ── Text-based fallback when no embeddings exist yet ─────────────────────
   if (!rpcResults || rpcResults.length === 0) {
-    // Embedding байхгүй рецептүүдэд text хайлт ашиглана
     const textQuery = query.slice(0, 100);
-    const { data: textResults } = await supabase
+    // Enriched keywords-аас хайлтын үгс авна
+    const keywordTokens = enhancedQuery
+      .split(/\s+/)
+      .filter((t) => t.length >= 3)
+      .slice(0, 6);
+
+    // Монгол болон Англи keyword бүрийг OR-оор хайна
+    const orParts = [
+      `name_mn.ilike.%${textQuery}%`,
+      `description_mn.ilike.%${textQuery}%`,
+      ...keywordTokens.map((t) => `name_mn.ilike.%${t}%`),
+      ...keywordTokens.map((t) => `description_mn.ilike.%${t}%`),
+    ].join(",");
+
+    let textQ = supabase
       .from("recipes")
       .select("id, name_mn, meal_type, calories, suitable_for, prep_minutes, difficulty, image_url, description_mn")
       .eq("is_published", true)
-      .or(`name_mn.ilike.%${textQuery}%,description_mn.ilike.%${textQuery}%`)
-      .order("view_count", { ascending: false })
-      .limit(requestedLimit);
+      .or(orParts);
+    if (isMealType(body.meal_type)) textQ = textQ.eq("meal_type", body.meal_type);
+    if (categoryFilter) textQ = textQ.contains("categories", categoryFilter.slice(0, 1));
+    if (suitableForFilter) textQ = textQ.contains("suitable_for", [suitableForFilter]);
+
+    const { data: textResults } = await textQ.order("view_count", { ascending: false }).limit(requestedLimit * 3);
+
+    // Keyword давхцлаар score тооцно
+    const scored = (textResults ?? []).map((r) => {
+      const haystack = `${r.name_mn} ${r.description_mn ?? ""}`.toLowerCase();
+      const score = keywordTokens.reduce((acc, t) => acc + (haystack.includes(t.toLowerCase()) ? 1 : 0), 0);
+      return { ...r, _score: score };
+    });
+    scored.sort((a, b) => b._score - a._score);
 
     await logAiRequest(user.id, "/api/ai/search");
     return NextResponse.json({
-      recipes: (textResults ?? []).map((r) => ({
+      recipes: scored.slice(0, requestedLimit).map(({ _score: _, ...r }) => ({
         ...r,
         similarity: 0,
       })),
@@ -310,21 +338,12 @@ export async function POST(request: NextRequest) {
     allResults = filtered.slice(0, requestedLimit);
   }
 
-  // ── Dietary post-filter (soft: skip if would leave no results) ────────────
-  const { data: profileRow } = await supabase
-    .from("user_profiles")
-    .select("food_style")
-    .eq("id", user.id)
-    .single();
-  const rawFoodStyle = (profileRow as { food_style?: string | null } | null)?.food_style ?? "";
-  const foodStyleSet = new Set(rawFoodStyle.split(",").map((s) => s.trim()).filter(Boolean));
-
+  // ── Dietary post-filter (explicit request only) ───────────────────────────
   let results = allResults;
-  if (foodStyleSet.has("vegan")) {
-    const filtered = allResults.filter((r) => r.suitable_for.includes("vegan"));
-    if (filtered.length > 0) results = filtered;
-  } else if (foodStyleSet.has("vegetarian")) {
-    const filtered = allResults.filter((r) => r.suitable_for.includes("vegetarian") || r.suitable_for.includes("vegan"));
+  if (suitableForFilter) {
+    const filtered = suitableForFilter === "vegan"
+      ? allResults.filter((r) => r.suitable_for.includes("vegan"))
+      : allResults.filter((r) => r.suitable_for.includes(suitableForFilter));
     if (filtered.length > 0) results = filtered;
   }
 
