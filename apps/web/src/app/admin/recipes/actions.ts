@@ -2,11 +2,23 @@
 
 import { revalidatePath } from "next/cache";
 
+import { buildRecipeEmbeddingText, generateEmbedding } from "@/lib/embedding";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 
 export type RecipeInsert = Database["public"]["Tables"]["recipes"]["Insert"];
 export type RecipeUpdate = Database["public"]["Tables"]["recipes"]["Update"];
+
+type RecipeForEmbedding = {
+  id: string;
+  name_mn: string;
+  description_mn: string | null;
+  categories: string[];
+  meal_type: string;
+  suitable_for: string[];
+  difficulty: string;
+  calories: number;
+};
 
 async function assertAdmin() {
   const supabase = await createClient();
@@ -27,6 +39,30 @@ async function assertAdmin() {
 
   if (!adminEmails.includes(userEmail)) {
     throw new Error("Forbidden");
+  }
+}
+
+// Publish хийх үед embedding автоматаар үүсгэнэ (fire-and-forget, алдаа нийтлэхийг зогсоохгүй)
+async function maybeGenerateEmbedding(supabase: ReturnType<typeof createAdminClient>, id: string) {
+  try {
+    const { data: recipe } = await supabase
+      .from("recipes")
+      .select("id, name_mn, description_mn, categories, meal_type, suitable_for, difficulty, calories")
+      .eq("id", id)
+      .single<RecipeForEmbedding>();
+
+    if (!recipe) return;
+
+    const text = buildRecipeEmbeddingText(recipe);
+    const embedding = await generateEmbedding(text);
+    if (!embedding) return;
+
+    await supabase
+      .from("recipes")
+      .update({ embedding })
+      .eq("id", id);
+  } catch {
+    // Embedding generation is non-fatal
   }
 }
 
@@ -78,10 +114,16 @@ export async function togglePublish(id: string, current: boolean) {
   await assertAdmin();
 
   const supabase = createAdminClient();
-  const { error } = await supabase.from("recipes").update({ is_published: !current }).eq("id", id);
+  const willPublish = !current;
+  const { error } = await supabase.from("recipes").update({ is_published: willPublish }).eq("id", id);
 
   if (error) {
     throw new Error(error.message);
+  }
+
+  // Нийтлэх үед embedding үүсгэнэ
+  if (willPublish) {
+    await maybeGenerateEmbedding(supabase, id);
   }
 
   revalidatePath("/admin/recipes");
@@ -101,6 +143,13 @@ export async function setRecipesPublished(ids: string[], isPublished: boolean) {
     throw new Error(error.message);
   }
 
+  // Нийтлэх үед бүх рецептэд embedding үүсгэнэ (зэрэг биш, ээлжлэн)
+  if (isPublished) {
+    for (const id of ids) {
+      await maybeGenerateEmbedding(supabase, id);
+    }
+  }
+
   revalidatePath("/admin/recipes");
 }
 
@@ -108,10 +157,15 @@ export async function createRecipe(data: RecipeInsert) {
   await assertAdmin();
 
   const supabase = createAdminClient();
-  const { error } = await supabase.from("recipes").insert(data);
+  const { data: inserted, error } = await supabase.from("recipes").insert(data).select("id").single();
 
   if (error) {
     throw new Error(error.message);
+  }
+
+  // Шууд нийтэлж байвал embedding үүсгэнэ
+  if (data.is_published && inserted?.id) {
+    await maybeGenerateEmbedding(supabase, inserted.id);
   }
 
   revalidatePath("/admin/recipes");
@@ -125,6 +179,11 @@ export async function updateRecipe(id: string, data: RecipeUpdate) {
 
   if (error) {
     throw new Error(error.message);
+  }
+
+  // is_published болсон эсвэл агуулга өөрчлөгдсөн бол embedding шинэчилнэ
+  if (data.is_published) {
+    await maybeGenerateEmbedding(supabase, id);
   }
 
   revalidatePath("/admin/recipes");

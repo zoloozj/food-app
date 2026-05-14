@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { buildRecipeEmbeddingText, generateEmbedding } from "@/lib/embedding";
 import { createAdminClient } from "@/lib/supabase/server";
 
 import { createApiSupabaseClient, getAuthenticatedUser } from "../../_supabase";
@@ -11,60 +12,9 @@ type RecipeRow = {
   categories: string[];
   meal_type: string;
   suitable_for: string[];
-  avoid_if: string[];
   difficulty: string;
   calories: number;
 };
-
-type OpenAiEmbeddingResponse = {
-  data?: Array<{ embedding?: number[] }>;
-  error?: { message?: string };
-};
-
-const CATEGORY_MN: Record<string, string> = {
-  mongol: "монгол уламжлалт хоол",
-  vegan: "веган ургамлан хоол",
-  vegetarian: "цагаан хоол мах багатай",
-  italian: "итали хоол паста ризотто",
-  asian: "ази хоол хятад япон тайланд",
-  indian: "энэтхэг карри хоол",
-  fitness: "фитнес уураг ихтэй тамирчид",
-  kids: "хүүхдэд тохирох амттай",
-  world: "дэлхийн хоол олон улс",
-  pastry: "нарийн боов торт бялуу cookie",
-  drinks: "ундаа smoothie сок",
-  breakfast: "өглөөний хоол",
-  lunch: "өдрийн хоол",
-  dinner: "оройн хоол",
-  snack: "зууш хөнгөн хоол",
-};
-
-const SUITABLE_FOR_MN: Record<string, string> = {
-  general: "ерөнхий",
-  vegan: "веган ургамлан",
-  vegetarian: "цагаан хоол",
-  fitness: "фитнес тамирчид",
-  kids: "хүүхэд",
-  diabetes: "чихрийн шижин",
-};
-
-function buildEmbeddingText(recipe: RecipeRow): string {
-  const categories = recipe.categories.map((c) => CATEGORY_MN[c] ?? c).join(", ");
-  const suitableFor = recipe.suitable_for.map((s) => SUITABLE_FOR_MN[s] ?? s).join(", ");
-  const mealType = CATEGORY_MN[recipe.meal_type] ?? recipe.meal_type;
-
-  return [
-    recipe.name_mn,
-    recipe.description_mn ?? "",
-    `Ангилал: ${categories}`,
-    `Хоолны цаг: ${mealType}`,
-    `Тохирох: ${suitableFor}`,
-    `Илчлэг: ${recipe.calories}ккал`,
-    `Хүндрэл: ${recipe.difficulty}`,
-  ]
-    .filter(Boolean)
-    .join(" | ");
-}
 
 function isAdminEmail(email: string | undefined): boolean {
   if (!email) return false;
@@ -86,8 +36,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Admin эрх шаардлагатай" }, { status: 403 });
   }
 
-  const openAiApiKey = process.env.OPENAI_API_KEY;
-  if (!openAiApiKey) {
+  if (!process.env.OPENAI_API_KEY) {
     return NextResponse.json({ error: "OpenAI API key тохиргоогүй" }, { status: 500 });
   }
 
@@ -99,7 +48,7 @@ export async function POST(request: NextRequest) {
 
   let query = adminSupabase
     .from("recipes")
-    .select("id, name_mn, description_mn, categories, meal_type, suitable_for, avoid_if, difficulty, calories")
+    .select("id, name_mn, description_mn, categories, meal_type, suitable_for, difficulty, calories")
     .eq("is_published", true)
     .limit(limit);
 
@@ -120,37 +69,23 @@ export async function POST(request: NextRequest) {
   let failed = 0;
 
   for (const recipe of recipes as RecipeRow[]) {
-    const text = buildEmbeddingText(recipe);
+    const text = buildRecipeEmbeddingText(recipe);
+    const embedding = await generateEmbedding(text);
 
-    try {
-      const embRes = await fetch("https://api.openai.com/v1/embeddings", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${openAiApiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ model: "text-embedding-3-small", input: text }),
-      });
-      const embData = (await embRes.json()) as OpenAiEmbeddingResponse;
-      const embedding = embData.data?.[0]?.embedding;
-
-      if (!embRes.ok || !embedding) {
-        failed++;
-        continue;
-      }
-
-      const { error: updateError } = await adminSupabase
-        .from("recipes")
-        .update({ embedding } as Record<string, unknown>)
-        .eq("id", recipe.id);
-
-      if (updateError) {
-        failed++;
-      } else {
-        updated++;
-      }
-    } catch {
+    if (!embedding) {
       failed++;
+      continue;
+    }
+
+    const { error: updateError } = await adminSupabase
+      .from("recipes")
+      .update({ embedding })
+      .eq("id", recipe.id);
+
+    if (updateError) {
+      failed++;
+    } else {
+      updated++;
     }
   }
 
