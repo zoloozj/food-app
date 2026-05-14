@@ -12,6 +12,7 @@ type SearchRequestBody = {
   meal_type?: string;
   difficulty?: string;
   limit?: number;
+  categories?: string[];
 };
 
 type OpenAiEmbeddingResponse = {
@@ -144,8 +145,11 @@ export async function POST(request: NextRequest) {
   }
 
   const isPro = limit.isPro;
-  const maxResults = isPro ? 10 : 3;
+  const maxResults = isPro ? 10 : 5;
   const requestedLimit = normalizeLimit(body.limit, maxResults);
+  const categoryFilter = Array.isArray(body.categories) && body.categories.length > 0
+    ? body.categories.filter((c): c is string => typeof c === "string")
+    : null;
 
   // ── Generate query embedding ───────────────────────────────────────────────
   const openAiApiKey = process.env.OPENAI_API_KEY;
@@ -173,12 +177,15 @@ export async function POST(request: NextRequest) {
   }
 
   // ── Vector search ──────────────────────────────────────────────────────────
+  // Category filter байвал post-filter-т зориулж илүү их татна
+  const rpcMatchCount = categoryFilter ? Math.min(requestedLimit * 8, 60) : requestedLimit;
+
   let rpcResults: RpcSearchResult[] | null;
   try {
     const rpc = supabase.rpc.bind(supabase) as unknown as SearchRecipesRpc;
     const result = await rpc("search_recipes_by_embedding", {
       query_embedding: queryEmbedding,
-      match_count: requestedLimit,
+      match_count: rpcMatchCount,
       filter_meal_type: isMealType(body.meal_type) ? body.meal_type : null,
     });
     if (result.error) throw new Error(result.error.message);
@@ -204,12 +211,12 @@ export async function POST(request: NextRequest) {
   const ids = rpcResults.map((r) => r.id);
   const { data: fullRecipes } = await supabase
     .from("recipes")
-    .select("id, name_mn, meal_type, calories, suitable_for, prep_minutes, difficulty, image_url, description_mn")
+    .select("id, name_mn, meal_type, calories, suitable_for, categories, prep_minutes, difficulty, image_url, description_mn")
     .in("id", ids);
 
   type PartialRecipe = Pick<
     Recipe,
-    "id" | "name_mn" | "meal_type" | "calories" | "suitable_for" | "prep_minutes" | "difficulty" | "image_url" | "description_mn"
+    "id" | "name_mn" | "meal_type" | "calories" | "suitable_for" | "categories" | "prep_minutes" | "difficulty" | "image_url" | "description_mn"
   >;
   const recipeMap = new Map<string, PartialRecipe>();
   for (const r of (fullRecipes ?? []) as PartialRecipe[]) {
@@ -217,7 +224,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Preserve ranking order from RPC
-  const allResults: SearchResultRecipe[] = rpcResults
+  let allResults: SearchResultRecipe[] = rpcResults
     .map((rpcRow) => {
       const full = recipeMap.get(rpcRow.id);
       return {
@@ -234,6 +241,19 @@ export async function POST(request: NextRequest) {
       };
     })
     .filter((recipe) => (isDifficulty(body.difficulty) ? recipe.difficulty === body.difficulty : true));
+
+  // ── Category post-filter ───────────────────────────────────────────────────
+  if (categoryFilter) {
+    const categorySet = new Set(categoryFilter);
+    const filtered = allResults.filter((rpcRow) => {
+      const full = recipeMap.get(rpcRow.id);
+      const recipeCategories = full?.categories ?? [];
+      return recipeCategories.some((c) => categorySet.has(c));
+    });
+    // Хэрэв filter хийсний дараа хэтэрхий цөөн үр дүн байвал filter-г зөөлрүүлэхгүй —
+    // category-д нийцэхгүй жор буцаахаас цөөн ч гэсэн зөв үр дүн дээр байхыг эрхэмлэнэ
+    allResults = filtered.slice(0, requestedLimit);
+  }
 
   // ── Dietary post-filter (soft: skip if would leave no results) ────────────
   const { data: profileRow } = await supabase

@@ -18,6 +18,8 @@ const CATEGORY_VALUES = new Set([
   "kids",
   "world",
   "mongol",
+  "pastry",
+  "drinks",
 ]);
 
 function isMealType(value: string | null): value is MealType {

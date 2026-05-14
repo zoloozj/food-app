@@ -154,6 +154,7 @@ export default function SearchScreen() {
         const res = await api.post<SearchResponse>('/api/ai/search', {
           query: searchText,
           limit: 10,
+          ...(activeCategories.length > 0 ? { categories: activeCategories } : {}),
         })
         return (res.data.recipes ?? []) as SearchRecipeResult[]
       }
