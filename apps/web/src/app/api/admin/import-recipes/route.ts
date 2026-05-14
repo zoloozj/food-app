@@ -21,7 +21,9 @@ function isRecipeCategory(value: unknown): value is RecipeCategory {
     value === "indian" ||
     value === "fitness" ||
     value === "kids" ||
-    value === "world"
+    value === "world" ||
+    value === "pastry" ||
+    value === "drinks"
   );
 }
 

@@ -55,6 +55,8 @@ const categoryConditionOptions: ConditionOption[] = [
   { value: "fitness", label: "Фитнес" },
   { value: "kids", label: "Хүүхэд" },
   { value: "world", label: "Дэлхий" },
+  { value: "pastry", label: "Нарийн боов" },
+  { value: "drinks", label: "Ундаа" },
 ];
 
 const conditionOptions: ConditionOption[] = [
