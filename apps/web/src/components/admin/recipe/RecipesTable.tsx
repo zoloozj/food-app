@@ -31,7 +31,7 @@ type RecipesTableProps = {
 };
 
 const mealTypes: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
-const recipeCategories: RecipeCategory[] = ["mongol", "vegan", "vegetarian", "italian", "asian", "indian", "fitness", "kids", "world"];
+const recipeCategories: RecipeCategory[] = ["mongol", "vegan", "vegetarian", "italian", "asian", "indian", "fitness", "kids", "world", "pastry", "drinks"];
 
 export function RecipesTable({ recipes, initialFilters, totalCount }: RecipesTableProps) {
   const router = useRouter();

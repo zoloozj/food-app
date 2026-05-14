@@ -8,7 +8,7 @@ import type { MealType, RecipeCategory } from "@/types/database";
 const PAGE_SIZE = 10;
 
 const mealTypes: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
-const recipeCategories: RecipeCategory[] = ["mongol", "vegan", "vegetarian", "italian", "asian", "indian", "fitness", "kids", "world"];
+const recipeCategories: RecipeCategory[] = ["mongol", "vegan", "vegetarian", "italian", "asian", "indian", "fitness", "kids", "world", "pastry", "drinks"];
 const recipeStatuses = ["all", "published", "draft"] as const;
 
 type RecipesSearchParams = Promise<Record<string, string | string[] | undefined>>;
