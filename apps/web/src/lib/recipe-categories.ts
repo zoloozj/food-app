@@ -8,6 +8,8 @@ export const RECIPE_CATEGORIES = [
   { id: 'fitness', label: 'Фитнес', emoji: '💪' },
   { id: 'kids', label: 'Хүүхдийн', emoji: '👶' },
   { id: 'world', label: 'Дэлхийн', emoji: '🌍' },
+  { id: 'pastry', label: 'Нарийн боов', emoji: '🧁' },
+  { id: 'drinks', label: 'Уух зүйлс', emoji: '🥤' },
 ] as const
 
 export type CategoryId = (typeof RECIPE_CATEGORIES)[number]['id']

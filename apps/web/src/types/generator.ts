@@ -1,6 +1,6 @@
 export type RecipeCategory =
   | "mongol" | "vegan" | "vegetarian" | "italian" | "asian"
-  | "indian" | "fitness" | "kids" | "world";
+  | "indian" | "fitness" | "kids" | "world" | "pastry" | "drinks";
 
 export type GeneratedIngredient = {
   name_mn: string; amount: number; unit: string;

@@ -121,7 +121,11 @@ const systemPrompt = `Чи 20 жил туршлагатай олон улсын 
 
 ▸ VEGAN: Зөвхөн ургамал. Уураг (tofu, tempeh, legumes, seitan, nutritional yeast).
 
-▸ VEGETARIAN: Мах байхгүй. Өндөг, сүү, бяслаг ашиглаж болно.
+▸ VEGETARIAN: Мах, загас, тахиа, өндөг огт байхгүй. Сүү, цагаан идээ, зөгийн бал зөвшөөрнө.
+
+▸ PASTRY: Нарийн боов, торт, бялуу, cookie, tart, croissant, muffin гэх мэт. Орц тодорхой (гурил, тос, өндөг, элсэн чихэр тоо нарийн). Зуухны температур, хугацаа яг гарах ёстой.
+
+▸ DRINKS: Smoothie, cocktail, juice, lemonade, tea-based, coffee-based унд. Alcoholic ба non-alcoholic аль алинаас оруулж болно. Cocktail-д хэмжээ ml-ээр, garnish-г тодорхой тэмдэглэнэ.
 
 ЗААВАР:
 - Категори "asian" сонгосон бол Хятад, Япон, Тайланд, Солонгос, Вьетнам хоолноос ӨӨР ӨӨР улсын жор оруулах (давтахгүй)
@@ -139,19 +143,25 @@ const baseCategoryPrompts: Record<RecipeCategory, string> = {
   fitness: "Уураг ихтэй, фитнес тамирчдад зориулсан хоолнууд.",
   kids: "Хүүхдэд тохирох амттай, эрүүл хоолнууд.",
   world: "Дэлхийн улс орны алдартай хоолнууд (Монгол биш).",
+  pastry: "Нарийн боов, торт, бялуу, cookie, tart, croissant, muffin, brownie гэх мэт. Зуухны температур (°C) болон хугацааг нарийн тэмдэглэнэ. Орц: гурил, тос, өндөг тоо яг гарах ёстой.",
+  drinks: "Smoothie, cocktail, mocktail, juice, lemonade, cold brew, tea-based унд. Alcoholic болон non-alcoholic хоёуланг оруулна. Хэмжээ ml-ээр, garnish тодорхой.",
 };
 
 const specialCombinations: Record<string, string> = {
   'fitness+vegan': 'Vegan (ургамлын гаралтай) боловч уураг өндөр (тофу, буурцагт ургамал, quinoa, тахинал үрс). Тамирчдад тохирох илчлэг, уураг 25г дээш.',
-  'fitness+vegetarian': 'Цагаан хоол боловч уураг өндөр (өндөг, грек тараг, бяслаг, тофу). Тамирчдад зориулсан.',
+  'fitness+vegetarian': 'Цагаан хоол боловч уураг өндөр (грек тараг, бяслаг, тофу, буурцагт ургамал). Өндөг огт орохгүй. Тамирчдад зориулсан.',
   'kids+vegan': 'Хүүхдэд тохирох ургамлын гаралтай хоол. Амттай, өнгөлөг, хүүхэд дуртай (жимс, ургамлын сүү). Хурц халуун ногоо огт байхгүй.',
-  'kids+vegetarian': 'Хүүхдэд тохирох цагаан хоол. Сүү, өндөг, бяслаг. Амттай, өнгөлөг. Хурц халуун ногоо огт байхгүй.',
+  'kids+vegetarian': 'Хүүхдэд тохирох цагаан хоол. Сүү, бяслаг. Амттай, өнгөлөг. Хурц халуун ногоо огт байхгүй.',
   'mongol+vegan': 'Монгол хоолны ургамлын хувилбар (махгүй цуйван, ургамлын хуушуур гэх мэт).',
-  'mongol+vegetarian': 'Монгол хоолны цагаан хувилбар (өндөг, сүү ашиглаж болно, мах байхгүй).',
-  'italian+vegetarian': 'Цагаан Итали хоол — pasta primavera, margherita pizza, mushroom risotto.',
+  'mongol+vegetarian': 'Монгол хоолны цагаан хувилбар (сүү, цагаан идээ ашиглаж болно, мах, өндөг байхгүй).',
+  'italian+vegetarian': 'Цагаан Итали хоол — pasta primavera, margherita pizza, mushroom risotto. Өндөг огт орохгүй, сүү бяслаг зөвшөөрнө.',
+  'pastry+vegan': 'Vegan нарийн боов — тос, өндөг, сүүг ургамлын гаралтай орцоор (кокосын тос, зайрмагны сүү, flax egg) солино. Торт, cookie, muffin, brownie гэх мэт.',
+  'pastry+vegetarian': 'Цагаан хоолны нарийн боов — сүү, бяслаг хэрэглэж болно, мах, өндөг огт байхгүй. Торт, бялуу, tart, croissant гэх мэт.',
+  'drinks+vegan': 'Vegan ундаа — сүүний оронд ургамлын сүү (oat, almond, soy). Smoothie, juice, cold brew, tea-based. Зөгийн бал орохгүй.',
+  'drinks+vegetarian': 'Цагаан хоолд тохирох ундаа — smoothie, juice, lemonade, tea, coffee-based. Мах огт орохгүй.',
   'asian+fitness': 'Уураг ихтэй Ази хоол — тахианы stir-fry, тэжээллэг рамен, salmon teriyaki.',
   'asian+vegan': 'Vegan Ази хоол — tofu stir-fry, buddha bowl, vegetable pad thai.',
-  'indian+vegetarian': 'Цагаан Энэтхэг хоол — paneer curry, dal, vegetable biryani.',
+  'indian+vegetarian': 'Цагаан Энэтхэг хоол — paneer curry, dal, vegetable biryani. Өндөг огт орохгүй, сүү бяслаг зөвшөөрнө.',
   'indian+vegan': 'Vegan Энэтхэг хоол — chana masala, vegetable curry, aloo gobi.',
 };
 
@@ -166,6 +176,8 @@ function getSuitableFor(categories: string[]): string[] {
     asian: ['general'],
     indian: ['general'],
     world: ['general'],
+    pastry: ['general'],
+    drinks: ['general'],
   };
   const result = new Set<string>();
   categories.forEach(c => { map[c]?.forEach(s => result.add(s)); });
@@ -207,7 +219,9 @@ function isRecipeCategory(value: unknown): value is RecipeCategory {
     value === "indian" ||
     value === "fitness" ||
     value === "kids" ||
-    value === "world"
+    value === "world" ||
+    value === "pastry" ||
+    value === "drinks"
   );
 }
 

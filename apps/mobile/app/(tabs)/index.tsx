@@ -52,6 +52,8 @@ const CATEGORY_ITEMS = [
   { id: 'vegan', label: 'Vegan', emoji: '🥕' },
   { id: 'kids', label: 'Хүүхэд', emoji: '👶' },
   { id: 'world', label: 'Дэлхий', emoji: '🌍' },
+  { id: 'pastry', label: 'Боов', emoji: '🧁' },
+  { id: 'drinks', label: 'Ундаа', emoji: '🥤' },
 ]
 
 function getRecipes(response: RecipesResponse): Recipe[] {

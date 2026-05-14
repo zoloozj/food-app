@@ -34,16 +34,18 @@ const SUGGESTED_QUERIES = [
 ]
 
 const CATEGORIES = [
-  { id: 'breakfast', label: 'Өглөөний', emoji: '🥐', query: 'өглөөний хоол' },
-  { id: 'lunch',     label: 'Өдрийн',   emoji: '🍽️', query: 'өдрийн хоол' },
-  { id: 'dinner',    label: 'Оройн',    emoji: '🌙', query: 'оройн хоол' },
-  { id: 'snack',     label: 'Зууш',     emoji: '🥨', query: 'зууш хөнгөн хоол' },
-  { id: 'fitness',   label: 'Фитнес',   emoji: '💪', query: 'фитнес уураг ихтэй' },
-  { id: 'vegan',     label: 'Vegan',    emoji: '🥕', query: 'веган ургамлан хоол' },
-  { id: 'vegetarian',label: 'Цагаан',   emoji: '🥗', query: 'цагаан хоол мах багатай' },
-  { id: 'kids',      label: 'Хүүхэд',   emoji: '👶', query: 'хүүхдэд тохирох амттай' },
-  { id: 'world',     label: 'Дэлхий',   emoji: '🌍', query: 'олон улсын хоол' },
-  { id: 'mongol',    label: 'Монгол',   emoji: '🥟', query: 'монгол уламжлалт хоол' },
+  { id: 'breakfast',  label: 'Өглөөний',  emoji: '🥐', query: 'өглөөний хоол' },
+  { id: 'lunch',      label: 'Өдрийн',    emoji: '🍽️', query: 'өдрийн хоол' },
+  { id: 'dinner',     label: 'Оройн',     emoji: '🌙', query: 'оройн хоол' },
+  { id: 'snack',      label: 'Зууш',      emoji: '🥨', query: 'зууш хөнгөн хоол' },
+  { id: 'fitness',    label: 'Фитнес',    emoji: '💪', query: 'фитнес уураг ихтэй' },
+  { id: 'vegan',      label: 'Vegan',     emoji: '🥕', query: 'веган ургамлан хоол' },
+  { id: 'vegetarian', label: 'Цагаан',    emoji: '🥗', query: 'цагаан хоол мах багатай' },
+  { id: 'kids',       label: 'Хүүхэд',    emoji: '👶', query: 'хүүхдэд тохирох амттай' },
+  { id: 'world',      label: 'Дэлхий',    emoji: '🌍', query: 'олон улсын хоол' },
+  { id: 'mongol',     label: 'Монгол',    emoji: '🥟', query: 'монгол уламжлалт хоол' },
+  { id: 'pastry',     label: 'Нарийн боов', emoji: '🧁', query: 'нарийн боов торт бялуу cake pastry' },
+  { id: 'drinks',     label: 'Ундаа',     emoji: '🥤', query: 'smoothie cocktail juice ундаа уух зүйл' },
 ]
 
 type RecipesResponse = {
