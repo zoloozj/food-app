@@ -72,6 +72,40 @@ function getErrorMessage(error: unknown): string {
   return "Тодорхойгүй алдаа";
 }
 
+// Монгол хайлтын үгийг Англи нэр томьёогоор баяжуулах
+const MN_TO_EN_KEYWORDS: [RegExp, string][] = [
+  [/уураг|протейн/i, "protein high-protein"],
+  [/фитнес|тамир|биеийн тамир/i, "fitness gym workout"],
+  [/веган|ургамлан/i, "vegan plant-based"],
+  [/цагаан хоол|vegetarian/i, "vegetarian"],
+  [/монгол|уламжлалт/i, "mongolian traditional"],
+  [/хүүхэд|хүүхдэд/i, "kids children"],
+  [/илчлэг бага|diet|дієта/i, "low calorie diet"],
+  [/өглөөний/i, "breakfast morning"],
+  [/өдрийн/i, "lunch midday"],
+  [/оройн/i, "dinner evening"],
+  [/зууш|хөнгөн/i, "snack light"],
+  [/итали/i, "italian pasta"],
+  [/ази|хятад|япон|тайланд/i, "asian chinese japanese thai"],
+  [/энэтхэг|карри/i, "indian curry"],
+  [/дэлхий/i, "world international"],
+  [/боов|торт|бялуу/i, "pastry cake dessert"],
+  [/ундаа|smoothie/i, "drink smoothie juice"],
+  [/зун|хөнгөн|салат/i, "summer light salad fresh"],
+  [/хурдан|хялбар/i, "quick easy fast"],
+  [/тэжээллэг|эрүүл/i, "healthy nutritious"],
+];
+
+function enhanceQuery(query: string): string {
+  const extras: string[] = [];
+  for (const [pattern, keywords] of MN_TO_EN_KEYWORDS) {
+    if (pattern.test(query)) {
+      extras.push(keywords);
+    }
+  }
+  return extras.length > 0 ? `${query} ${extras.join(" ")}` : query;
+}
+
 async function buildReasons(
   query: string,
   recipes: SearchResultRecipe[],
@@ -157,6 +191,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "OpenAI тохиргоо дутуу байна" }, { status: 500 });
   }
 
+  // Монгол хайлтыг Англи нэр томьёогоор баяжуулж embedding-ийн чанар сайжруулна
+  const enhancedQuery = enhanceQuery(query);
+
   let queryEmbedding: number[] | undefined;
   try {
     const embeddingRes = await fetch("https://api.openai.com/v1/embeddings", {
@@ -165,7 +202,7 @@ export async function POST(request: NextRequest) {
         Authorization: `Bearer ${openAiApiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ model: "text-embedding-3-small", input: query }),
+      body: JSON.stringify({ model: "text-embedding-3-small", input: enhancedQuery }),
     });
     const embeddingData = (await embeddingRes.json()) as OpenAiEmbeddingResponse;
     queryEmbedding = embeddingData.data?.[0]?.embedding;
@@ -202,9 +239,27 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // ── Text-based fallback when no embeddings exist yet ─────────────────────
   if (!rpcResults || rpcResults.length === 0) {
+    // Embedding байхгүй рецептүүдэд text хайлт ашиглана
+    const textQuery = query.slice(0, 100);
+    const { data: textResults } = await supabase
+      .from("recipes")
+      .select("id, name_mn, meal_type, calories, suitable_for, prep_minutes, difficulty, image_url, description_mn")
+      .eq("is_published", true)
+      .or(`name_mn.ilike.%${textQuery}%,description_mn.ilike.%${textQuery}%`)
+      .order("view_count", { ascending: false })
+      .limit(requestedLimit);
+
     await logAiRequest(user.id, "/api/ai/search");
-    return NextResponse.json({ recipes: [], query, is_limited: false });
+    return NextResponse.json({
+      recipes: (textResults ?? []).map((r) => ({
+        ...r,
+        similarity: 0,
+      })),
+      query,
+      is_limited: !isPro,
+    });
   }
 
   // ── Fetch full recipe fields for the matched IDs ───────────────────────────

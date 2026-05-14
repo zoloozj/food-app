@@ -20,10 +20,12 @@ const FUNCTION_SECRET = Deno.env.get("FUNCTION_SECRET")!
 type RecipeEmbeddingSource = {
   name_mn: string;
   description_mn: string | null;
+  categories: string[];
   suitable_for: string[];
   avoid_if: string[];
   meal_type: string;
   difficulty: string;
+  calories: number;
 };
 
 type EmbeddingRequestBody = {
@@ -80,7 +82,7 @@ serve(async (req) => {
   const supabase = createClient(supabaseUrl, serviceRoleKey);
   const { data: recipe, error: recipeError } = await supabase
     .from("recipes")
-    .select("name_mn, description_mn, suitable_for, avoid_if, meal_type, difficulty")
+    .select("name_mn, description_mn, categories, suitable_for, avoid_if, meal_type, difficulty, calories")
     .eq("id", body.recipe_id)
     .single<RecipeEmbeddingSource>();
 
@@ -88,14 +90,46 @@ serve(async (req) => {
     return jsonResponse({ error: "Recipe not found" }, 404);
   }
 
+  const CATEGORY_MN: Record<string, string> = {
+    mongol: "монгол уламжлалт хоол mongolian traditional",
+    vegan: "веган ургамлан хоол vegan plant-based",
+    vegetarian: "цагаан хоол мах багатай vegetarian",
+    italian: "итали хоол паста ризотто italian pasta",
+    asian: "ази хоол хятад япон тайланд asian chinese japanese thai",
+    indian: "энэтхэг карри хоол indian curry",
+    fitness: "фитнес уураг ихтэй тамирчид fitness protein high-protein",
+    kids: "хүүхдэд тохирох амттай kids children",
+    world: "дэлхийн хоол олон улс world international",
+    pastry: "нарийн боов торт бялуу pastry cake dessert",
+    drinks: "ундаа smoothie juice drinks",
+    breakfast: "өглөөний хоол breakfast morning",
+    lunch: "өдрийн хоол lunch midday",
+    dinner: "оройн хоол dinner evening",
+    snack: "зууш хөнгөн хоол snack light",
+  };
+
+  const SUITABLE_MN: Record<string, string> = {
+    general: "ерөнхий general",
+    vegan: "веган vegan",
+    vegetarian: "цагаан vegetarian",
+    fitness: "фитнес fitness",
+    kids: "хүүхэд kids",
+    diabetes: "чихрийн шижин diabetes",
+  };
+
+  const categories = recipe.categories.map((c) => CATEGORY_MN[c] ?? c).join(", ");
+  const suitableFor = recipe.suitable_for.map((s) => SUITABLE_MN[s] ?? s).join(", ");
+  const mealType = CATEGORY_MN[recipe.meal_type] ?? recipe.meal_type;
+
   const text = [
     recipe.name_mn,
     recipe.description_mn ?? "",
-    `Хоолны төрөл: ${recipe.meal_type}`,
-    `Тохирох: ${recipe.suitable_for.join(", ")}`,
-    `Зайлсхийх: ${recipe.avoid_if.join(", ")}`,
+    `Ангилал: ${categories}`,
+    `Хоолны цаг: ${mealType}`,
+    `Тохирох: ${suitableFor}`,
+    `Илчлэг: ${recipe.calories}ккал`,
     `Хүндрэл: ${recipe.difficulty}`,
-  ].join(" | ");
+  ].filter(Boolean).join(" | ");
 
   const openAiRes = await fetch("https://api.openai.com/v1/embeddings", {
     method: "POST",
