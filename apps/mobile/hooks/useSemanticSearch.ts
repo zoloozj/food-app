@@ -29,6 +29,8 @@ type SearchParams = {
   query: string
   meal_type?: string
   difficulty?: string
+  categories?: string[]
+  suitable_for?: string
   limit?: number
 }
 

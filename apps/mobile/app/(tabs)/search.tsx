@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useLocalSearchParams } from 'expo-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ActivityIndicator,
   Keyboard,
@@ -59,6 +59,11 @@ type SearchResponse = {
 
 type DisplayRecipe = Recipe | SearchRecipeResult
 
+type AiSearchVariables = {
+  searchText: string
+  categories: string[]
+}
+
 function getRecipes(response: RecipesResponse): Recipe[] {
   return response.recipes ?? response.data ?? []
 }
@@ -90,7 +95,6 @@ export default function SearchScreen() {
   )
   const [aiResults, setAiResults] = useState<SearchRecipeResult[]>([])
   const [hasAiSearched, setHasAiSearched] = useState(false)
-  const prevCategories = useRef<string[]>(activeCategories)
 
   // Params-аас category авах (home screen-аас)
   useEffect(() => {
@@ -102,23 +106,6 @@ export default function SearchScreen() {
       setHasAiSearched(false)
     }
   }, [params.category])
-
-  // 2+ категори сонгоход автоматаар AI хайлт ажиллуулна
-  useEffect(() => {
-    if (
-      activeCategories.length >= 2 &&
-      JSON.stringify(activeCategories) !== JSON.stringify(prevCategories.current)
-    ) {
-      prevCategories.current = activeCategories
-      const combinedQuery = buildCombinedQuery(activeCategories)
-      setQuery('')
-      setDebouncedQuery('')
-      runAiSearch(combinedQuery)
-    } else {
-      prevCategories.current = activeCategories
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeCategories])
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query.trim()), 500)
@@ -149,18 +136,23 @@ export default function SearchScreen() {
     isPending: aiLoading,
     isError: aiError,
   } = useMutation({
-    mutationFn: async (searchText: string) => {
+    mutationFn: async ({ searchText, categories }: AiSearchVariables) => {
       if (session) {
         const res = await api.post<SearchResponse>('/api/ai/search', {
           query: searchText,
           limit: 10,
-          ...(activeCategories.length > 0 ? { categories: activeCategories } : {}),
+          ...(categories.length > 0 ? { categories } : {}),
         })
         return (res.data.recipes ?? []) as SearchRecipeResult[]
       }
       // Guest: basic text search via public /api/recipes
       const res = await api.get<RecipesResponse>('/api/recipes', {
-        params: { q: searchText, limit: 10, sort: 'popular' },
+        params: {
+          q: searchText,
+          limit: 10,
+          sort: 'popular',
+          ...(categories.length === 1 ? { category: categories[0] } : {}),
+        },
       })
       return getRecipes(res.data) as unknown as SearchRecipeResult[]
     },
@@ -172,13 +164,14 @@ export default function SearchScreen() {
 
   useEffect(() => {
     if (debouncedQuery.length >= 2) {
-      setActiveCategories([])
-      runAiSearch(debouncedQuery)
+      runAiSearch({ searchText: debouncedQuery, categories: activeCategories })
+    } else if (debouncedQuery.length === 0 && activeCategories.length >= 2) {
+      runAiSearch({ searchText: buildCombinedQuery(activeCategories), categories: activeCategories })
     } else if (debouncedQuery.length === 0) {
       setAiResults([])
       setHasAiSearched(false)
     }
-  }, [debouncedQuery, runAiSearch])
+  }, [activeCategories, debouncedQuery, runAiSearch])
 
   function handleQueryChange(text: string) {
     setQuery(text)
@@ -191,13 +184,11 @@ export default function SearchScreen() {
   }
 
   function handleCategoryTap(categoryId: string) {
-    setQuery('')
-    setDebouncedQuery('')
     setActiveCategories(prev => {
       if (prev.includes(categoryId)) {
         // Хасах
         const next = prev.filter(id => id !== categoryId)
-        if (next.length === 0) {
+        if (next.length === 0 && query.trim().length === 0) {
           setAiResults([])
           setHasAiSearched(false)
         }

@@ -1,7 +1,7 @@
-﻿import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 import { OPENAI_MODEL, getOpenAIClient } from "@/lib/claude/client";
-import type { Difficulty, MealType, Recipe } from "@/types/database";
+import type { Difficulty, MealType, Recipe, RecipeCategory } from "@/types/database";
 
 import { checkRateLimit, logAiRequest, rateLimitErrorResponse } from "@/lib/utils/rate-limit";
 
@@ -35,10 +35,55 @@ type SearchRecipesRpc = (
   args: { query_embedding: number[]; match_count: number; filter_meal_type: string | null },
 ) => Promise<{ data: RpcSearchResult[] | null; error: { message: string } | null }>;
 
+type CandidateRecipe = Pick<
+  Recipe,
+  | "id"
+  | "name_mn"
+  | "name_en"
+  | "category"
+  | "categories"
+  | "meal_type"
+  | "calories"
+  | "protein_g"
+  | "carbs_g"
+  | "fat_g"
+  | "suitable_for"
+  | "avoid_if"
+  | "prep_minutes"
+  | "difficulty"
+  | "image_url"
+  | "description_mn"
+  | "view_count"
+>;
+
+type CandidateWithSimilarity = CandidateRecipe & {
+  semanticSimilarity?: number;
+};
+
+type SearchUserProfile = {
+  goal: string | null;
+  conditions: string[] | null;
+  allergies: string[] | null;
+  food_style: string | null;
+  activity_level: string | null;
+};
+
+type ProfileClient = {
+  from(table: "user_profiles"): {
+    select(columns: string): {
+      eq(column: "id", value: string): {
+        maybeSingle(): Promise<{ data: SearchUserProfile | null; error: { message: string } | null }>;
+      };
+    };
+  };
+};
+
 type SearchResultRecipe = Pick<
   Recipe,
   | "id"
   | "name_mn"
+  | "category"
+  | "categories"
   | "meal_type"
   | "calories"
   | "suitable_for"
@@ -51,27 +96,70 @@ type SearchResultRecipe = Pick<
   reason?: string;
 };
 
-function isMealType(value: unknown): value is MealType {
-  return value === "breakfast" || value === "lunch" || value === "dinner" || value === "snack";
-}
+type ScoreBreakdown = {
+  text: number;
+  category: number;
+  profile: number;
+  semantic: number;
+  popularity: number;
+};
 
-function isDifficulty(value: unknown): value is Difficulty {
-  return value === "easy" || value === "medium" || value === "hard";
-}
+type RankedRecipe = SearchResultRecipe & {
+  _score: number;
+  _scores: ScoreBreakdown;
+};
 
-function normalizeLimit(value: unknown, max: number): number {
-  const n = typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 5;
-  return Math.min(n, max);
-}
+const RECIPE_SEARCH_SELECT =
+  "id, name_mn, name_en, category, categories, meal_type, calories, protein_g, carbs_g, fat_g, suitable_for, avoid_if, prep_minutes, difficulty, image_url, description_mn, view_count";
 
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "object" && error !== null && "message" in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === "string") return message;
-  }
-  return "Тодорхойгүй алдаа";
-}
+const RECIPE_CATEGORY_VALUES = new Set<string>([
+  "mongol",
+  "vegan",
+  "vegetarian",
+  "italian",
+  "asian",
+  "indian",
+  "fitness",
+  "kids",
+  "world",
+  "pastry",
+  "drinks",
+]);
+
+const CATEGORY_VALUES = new Set<string>([
+  "breakfast",
+  "lunch",
+  "dinner",
+  "snack",
+  ...RECIPE_CATEGORY_VALUES,
+]);
+
+const CATEGORY_KEYWORDS: Record<string, string> = {
+  mongol: "монгол уламжлалт хоол mongolian traditional",
+  vegan: "веган ургамлан хоол vegan plant-based",
+  vegetarian: "цагаан хоол махгүй vegetarian",
+  italian: "итали хоол паста ризотто italian pasta",
+  asian: "ази хоол хятад япон тайланд asian chinese japanese thai",
+  indian: "энэтхэг карри хоол indian curry",
+  fitness: "фитнес уураг ихтэй protein high-protein gym workout",
+  kids: "хүүхдэд тохирох хүүхдийн хоол kids children",
+  world: "дэлхийн хоол олон улс world international",
+  pastry: "нарийн боов торт бялуу cake pastry dessert",
+  drinks: "ундаа smoothie сок juice drinks",
+  breakfast: "өглөөний хоол breakfast morning",
+  lunch: "өдрийн хоол lunch midday",
+  dinner: "оройн хоол dinner evening",
+  snack: "зууш хөнгөн хоол snack light",
+};
+
+const SUITABLE_KEYWORDS: Record<string, string> = {
+  general: "ерөнхий general",
+  vegan: "веган vegan",
+  vegetarian: "цагаан хоол vegetarian",
+  fitness: "фитнес fitness protein",
+  kids: "хүүхэд kids children",
+  diabetes: "чихрийн шижин diabetes",
+};
 
 // Монгол хайлтын үгийг Англи нэр томьёогоор баяжуулах
 const MN_TO_EN_KEYWORDS: [RegExp, string][] = [
@@ -97,6 +185,60 @@ const MN_TO_EN_KEYWORDS: [RegExp, string][] = [
   [/тэжээллэг|эрүүл/i, "healthy nutritious"],
 ];
 
+function isMealType(value: unknown): value is MealType {
+  return value === "breakfast" || value === "lunch" || value === "dinner" || value === "snack";
+}
+
+function isDifficulty(value: unknown): value is Difficulty {
+  return value === "easy" || value === "medium" || value === "hard";
+}
+
+function isRecipeCategory(value: string): value is RecipeCategory {
+  return RECIPE_CATEGORY_VALUES.has(value);
+}
+
+function normalizeLimit(value: unknown, max: number): number {
+  const n = typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 5;
+  return Math.min(n, max);
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error !== null && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string") return message;
+  }
+  return "Тодорхойгүй алдаа";
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+function normalizeText(value: string | null | undefined): string {
+  return (value ?? "")
+    .toLocaleLowerCase("mn-MN")
+    .normalize("NFKD")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function tokenize(value: string): string[] {
+  const seen = new Set<string>();
+  const tokens: string[] = [];
+  for (const token of normalizeText(value).split(" ")) {
+    if (token.length < 2 || seen.has(token)) continue;
+    seen.add(token);
+    tokens.push(token);
+  }
+  return tokens;
+}
+
+function uniqueStrings(values: string[]): string[] {
+  return Array.from(new Set(values));
+}
+
 function enhanceQuery(query: string): string {
   const extras: string[] = [];
   for (const [pattern, keywords] of MN_TO_EN_KEYWORDS) {
@@ -105,6 +247,155 @@ function enhanceQuery(query: string): string {
     }
   }
   return extras.length > 0 ? `${query} ${extras.join(" ")}` : query;
+}
+
+function parseCategoryFilter(values: unknown): string[] {
+  if (!Array.isArray(values)) return [];
+
+  return uniqueStrings(
+    values
+      .filter((value): value is string => typeof value === "string")
+      .map((value) => value.trim().toLowerCase())
+      .filter((value) => CATEGORY_VALUES.has(value)),
+  ).slice(0, 5);
+}
+
+function splitCsv(value: string | null | undefined): string[] {
+  return uniqueStrings(
+    (value ?? "")
+      .split(",")
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+function scoreText(recipe: CandidateRecipe, query: string, rawTokens: string[], enhancedTokens: string[]): number {
+  const normalizedQuery = normalizeText(query);
+  const name = normalizeText(recipe.name_mn);
+  const nameEn = normalizeText(recipe.name_en);
+  const description = normalizeText(recipe.description_mn);
+  const categoryText = normalizeText(
+    [recipe.category, ...recipe.categories, recipe.meal_type, ...recipe.suitable_for]
+      .map((value) => CATEGORY_KEYWORDS[value] ?? SUITABLE_KEYWORDS[value] ?? value)
+      .join(" "),
+  );
+  const haystack = `${name} ${nameEn} ${description} ${categoryText}`;
+  let score = 0;
+
+  if (normalizedQuery.length >= 2) {
+    if (name.includes(normalizedQuery)) score += 360;
+    if (nameEn.includes(normalizedQuery)) score += 260;
+    if (description.includes(normalizedQuery)) score += 180;
+  }
+
+  for (const token of rawTokens) {
+    if (name.includes(token)) score += 90;
+    if (nameEn.includes(token)) score += 75;
+    if (description.includes(token)) score += 45;
+    if (categoryText.includes(token)) score += 35;
+  }
+
+  const rawSet = new Set(rawTokens);
+  for (const token of enhancedTokens) {
+    if (rawSet.has(token)) continue;
+    if (haystack.includes(token)) score += 22;
+  }
+
+  return score;
+}
+
+function recipeMatchesCategory(recipe: Pick<CandidateRecipe, "meal_type" | "category" | "categories" | "suitable_for">, category: string): boolean {
+  if (isMealType(category)) {
+    return recipe.meal_type === category;
+  }
+
+  return (
+    recipe.category === category ||
+    recipe.categories.includes(category as RecipeCategory) ||
+    recipe.suitable_for.includes(category)
+  );
+}
+
+function scoreCategory(recipe: CandidateRecipe, categoryFilter: string[]): number {
+  if (categoryFilter.length === 0) return 0;
+
+  const matches = categoryFilter.filter((category) => recipeMatchesCategory(recipe, category)).length;
+  if (matches === 0) return -35;
+
+  const allMatchBonus = matches === categoryFilter.length ? 45 : 0;
+  return matches * 85 + allMatchBonus;
+}
+
+function scoreExplicitSuitableFor(recipe: CandidateRecipe, suitableForFilter: string | null): number {
+  if (!suitableForFilter) return 0;
+  if (suitableForFilter === "vegan") {
+    return recipe.suitable_for.includes("vegan") || recipe.categories.includes("vegan") ? 120 : -60;
+  }
+  return recipe.suitable_for.includes(suitableForFilter) || recipe.categories.includes(suitableForFilter as RecipeCategory) ? 100 : -40;
+}
+
+function scoreProfile(recipe: CandidateRecipe, profile: SearchUserProfile | null): number {
+  if (!profile) return 0;
+
+  let score = 0;
+  const profileConditions = [...(profile.conditions ?? []), ...(profile.allergies ?? [])].map((item) => item.toLowerCase());
+  const avoidIf = new Set(recipe.avoid_if.map((item) => item.toLowerCase()));
+  for (const condition of profileConditions) {
+    if (avoidIf.has(condition)) score -= 45;
+  }
+
+  const styles = splitCsv(profile.food_style).filter((style) => style !== "mixed" && style !== "any");
+  if (styles.includes("vegan")) {
+    score += recipeMatchesCategory(recipe, "vegan") ? 28 : -45;
+  } else if (styles.includes("vegetarian")) {
+    score += recipeMatchesCategory(recipe, "vegetarian") || recipeMatchesCategory(recipe, "vegan") ? 22 : -30;
+  }
+
+  for (const style of styles) {
+    if (style === "vegan" || style === "vegetarian") continue;
+    if (CATEGORY_VALUES.has(style) && recipeMatchesCategory(recipe, style)) score += 14;
+  }
+
+  if (profile.goal === "fitness") {
+    if (recipeMatchesCategory(recipe, "fitness") || recipe.protein_g >= 25) score += 16;
+  } else if (profile.goal === "lose_weight") {
+    if (recipe.calories <= 550) score += 10;
+    if (recipe.calories >= 850) score -= 10;
+  } else if (profile.goal === "gain_weight") {
+    if (recipe.calories >= 500) score += 8;
+  }
+
+  return clamp(score, -70, 55);
+}
+
+function scorePopularity(recipe: CandidateRecipe): number {
+  return Math.min(Math.log1p(recipe.view_count) * 3, 24);
+}
+
+function displaySimilarity(scores: ScoreBreakdown): number {
+  const text = Math.min(scores.text / 520, 1) * 0.56;
+  const category = Math.min(Math.max(scores.category, 0) / 215, 1) * 0.16;
+  const semantic = Math.max(scores.semantic, 0) * 0.22;
+  const profile = Math.min(Math.max(scores.profile, 0) / 55, 1) * 0.04;
+  const popularity = Math.min(scores.popularity / 24, 1) * 0.02;
+  return clamp(text + category + semantic + profile + popularity, 0.05, 0.99);
+}
+
+function addCandidates(
+  candidates: Map<string, CandidateWithSimilarity>,
+  rows: CandidateRecipe[] | null | undefined,
+  semanticById?: Map<string, number>,
+): void {
+  for (const row of rows ?? []) {
+    const current = candidates.get(row.id);
+    const semanticSimilarity = semanticById?.get(row.id);
+
+    candidates.set(row.id, {
+      ...(current ?? row),
+      ...row,
+      semanticSimilarity: Math.max(current?.semanticSimilarity ?? 0, semanticSimilarity ?? 0),
+    });
+  }
 }
 
 async function buildReasons(
@@ -182,172 +473,194 @@ export async function POST(request: NextRequest) {
   const isPro = limit.isPro;
   const maxResults = isPro ? 10 : 5;
   const requestedLimit = normalizeLimit(body.limit, maxResults);
-  const categoryFilter = Array.isArray(body.categories) && body.categories.length > 0
-    ? body.categories.filter((c): c is string => typeof c === "string")
-    : null;
+  const candidateLimit = Math.min(Math.max(requestedLimit * 12, 60), 120);
+  const categoryFilter = parseCategoryFilter(body.categories);
   const suitableForFilter = typeof body.suitable_for === "string" && body.suitable_for.trim()
-    ? body.suitable_for.trim()
+    ? body.suitable_for.trim().toLowerCase()
     : null;
+  const mealTypeFilter = isMealType(body.meal_type) ? body.meal_type : null;
 
-  // ── Generate query embedding ───────────────────────────────────────────────
-  const openAiApiKey = process.env.OPENAI_API_KEY;
-  if (!openAiApiKey) {
-    return NextResponse.json({ error: "OpenAI тохиргоо дутуу байна" }, { status: 500 });
-  }
-
-  // Монгол хайлтыг Англи нэр томьёогоор баяжуулж embedding-ийн чанар сайжруулна
   const enhancedQuery = enhanceQuery(query);
+  const rawTokens = tokenize(query).slice(0, 12);
+  const enhancedTokens = tokenize(enhancedQuery).slice(0, 18);
+  const lookupTokens = enhancedTokens.slice(0, 10);
+  const candidates = new Map<string, CandidateWithSimilarity>();
+  const profileClient = supabase as unknown as ProfileClient;
 
-  let queryEmbedding: number[] | undefined;
-  try {
-    const embeddingRes = await fetch("https://api.openai.com/v1/embeddings", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${openAiApiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ model: "text-embedding-3-small", input: enhancedQuery }),
-    });
-    const embeddingData = (await embeddingRes.json()) as OpenAiEmbeddingResponse;
-    queryEmbedding = embeddingData.data?.[0]?.embedding;
-    if (!embeddingRes.ok || !queryEmbedding) {
-      return NextResponse.json({ error: "Embedding үүсгэхэд алдаа гарлаа" }, { status: 502 });
+  const [{ data: profileData }, embeddingResult] = await Promise.all([
+    profileClient
+      .from("user_profiles")
+      .select("goal, conditions, allergies, food_style, activity_level")
+      .eq("id", user.id)
+      .maybeSingle(),
+    (async () => {
+      const openAiApiKey = process.env.OPENAI_API_KEY;
+      if (!openAiApiKey) return null;
+
+      try {
+        const embeddingRes = await fetch("https://api.openai.com/v1/embeddings", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${openAiApiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ model: "text-embedding-3-small", input: enhancedQuery }),
+        });
+        const embeddingData = (await embeddingRes.json()) as OpenAiEmbeddingResponse;
+        if (!embeddingRes.ok || !embeddingData.data?.[0]?.embedding) {
+          console.warn("Search embedding skipped", { details: embeddingData.error?.message });
+          return null;
+        }
+        return embeddingData.data[0].embedding;
+      } catch (error) {
+        console.warn("Search embedding skipped", { details: getErrorMessage(error) });
+        return null;
+      }
+    })(),
+  ]);
+  const profile = profileData ?? null;
+
+  if (embeddingResult) {
+    try {
+      const rpc = supabase.rpc.bind(supabase) as unknown as SearchRecipesRpc;
+      const result = await rpc("search_recipes_by_embedding", {
+        query_embedding: embeddingResult,
+        match_count: candidateLimit,
+        filter_meal_type: mealTypeFilter,
+      });
+      if (result.error) throw new Error(result.error.message);
+
+      const semanticById = new Map((result.data ?? []).map((row) => [row.id, row.similarity]));
+      const ids = (result.data ?? []).map((row) => row.id);
+      if (ids.length > 0) {
+        const { data: fullRecipes, error } = await supabase
+          .from("recipes")
+          .select(RECIPE_SEARCH_SELECT)
+          .in("id", ids);
+        if (error) throw new Error(error.message);
+        addCandidates(candidates, fullRecipes as CandidateRecipe[] | null, semanticById);
+      }
+    } catch (error) {
+      console.error("Semantic search RPC failed", { details: getErrorMessage(error) });
     }
-  } catch {
-    return NextResponse.json({ error: "Embedding үүсгэхэд алдаа гарлаа" }, { status: 502 });
   }
 
-  // ── Vector search ──────────────────────────────────────────────────────────
-  // Category filter байвал post-filter-т зориулж илүү их татна
-  const rpcMatchCount = categoryFilter ? Math.min(requestedLimit * 8, 60) : requestedLimit;
+  if (lookupTokens.length > 0) {
+    const orParts = lookupTokens.flatMap((token) => [
+      `name_mn.ilike.%${token}%`,
+      `name_en.ilike.%${token}%`,
+      `description_mn.ilike.%${token}%`,
+    ]);
 
-  let rpcResults: RpcSearchResult[] | null;
-  try {
-    const rpc = supabase.rpc.bind(supabase) as unknown as SearchRecipesRpc;
-    const result = await rpc("search_recipes_by_embedding", {
-      query_embedding: queryEmbedding,
-      match_count: rpcMatchCount,
-      filter_meal_type: isMealType(body.meal_type) ? body.meal_type : null,
-    });
-    if (result.error) throw new Error(result.error.message);
-    rpcResults = result.data;
-  } catch (error) {
-    const details = getErrorMessage(error);
-    console.error("Semantic search RPC failed", { details });
-    return NextResponse.json(
-      {
-        error: "Semantic хайлт хийхэд алдаа гарлаа",
-        ...(process.env.NODE_ENV !== "production" ? { details } : {}),
-      },
-      { status: 500 },
-    );
-  }
-
-  // ── Text-based fallback when no embeddings exist yet ─────────────────────
-  if (!rpcResults || rpcResults.length === 0) {
-    const textQuery = query.slice(0, 100);
-    // Enriched keywords-аас хайлтын үгс авна
-    const keywordTokens = enhancedQuery
-      .split(/\s+/)
-      .filter((t) => t.length >= 3)
-      .slice(0, 6);
-
-    // Монгол болон Англи keyword бүрийг OR-оор хайна
-    const orParts = [
-      `name_mn.ilike.%${textQuery}%`,
-      `description_mn.ilike.%${textQuery}%`,
-      ...keywordTokens.map((t) => `name_mn.ilike.%${t}%`),
-      ...keywordTokens.map((t) => `description_mn.ilike.%${t}%`),
-    ].join(",");
-
-    let textQ = supabase
+    const textQuery = supabase
       .from("recipes")
-      .select("id, name_mn, meal_type, calories, suitable_for, prep_minutes, difficulty, image_url, description_mn")
+      .select(RECIPE_SEARCH_SELECT)
       .eq("is_published", true)
-      .or(orParts);
-    if (isMealType(body.meal_type)) textQ = textQ.eq("meal_type", body.meal_type);
-    if (categoryFilter) textQ = textQ.contains("categories", categoryFilter.slice(0, 1));
-    if (suitableForFilter) textQ = textQ.contains("suitable_for", [suitableForFilter]);
+      .or(orParts.join(","))
+      .order("view_count", { ascending: false })
+      .limit(candidateLimit);
 
-    const { data: textResults } = await textQ.order("view_count", { ascending: false }).limit(requestedLimit * 3);
+    const { data: textResults, error } = mealTypeFilter
+      ? await textQuery.eq("meal_type", mealTypeFilter)
+      : await textQuery;
 
-    // Keyword давхцлаар score тооцно
-    const scored = (textResults ?? []).map((r) => {
-      const haystack = `${r.name_mn} ${r.description_mn ?? ""}`.toLowerCase();
-      const score = keywordTokens.reduce((acc, t) => acc + (haystack.includes(t.toLowerCase()) ? 1 : 0), 0);
-      return { ...r, _score: score };
-    });
-    scored.sort((a, b) => b._score - a._score);
-
-    await logAiRequest(user.id, "/api/ai/search");
-    return NextResponse.json({
-      recipes: scored.slice(0, requestedLimit).map(({ _score: _, ...r }) => ({
-        ...r,
-        similarity: 0,
-      })),
-      query,
-      is_limited: !isPro,
-    });
+    if (!error) {
+      addCandidates(candidates, textResults as CandidateRecipe[] | null);
+    } else {
+      console.warn("Text search candidate fetch failed", { details: error.message });
+    }
   }
 
-  // ── Fetch full recipe fields for the matched IDs ───────────────────────────
-  const ids = rpcResults.map((r) => r.id);
-  const { data: fullRecipes } = await supabase
-    .from("recipes")
-    .select("id, name_mn, meal_type, calories, suitable_for, categories, prep_minutes, difficulty, image_url, description_mn")
-    .in("id", ids);
+  const mealCategoryFilters = categoryFilter.filter(isMealType);
+  const recipeCategoryFilters = categoryFilter.filter(isRecipeCategory);
 
-  type PartialRecipe = Pick<
-    Recipe,
-    "id" | "name_mn" | "meal_type" | "calories" | "suitable_for" | "categories" | "prep_minutes" | "difficulty" | "image_url" | "description_mn"
-  >;
-  const recipeMap = new Map<string, PartialRecipe>();
-  for (const r of (fullRecipes ?? []) as PartialRecipe[]) {
-    recipeMap.set(r.id, r);
+  if (mealCategoryFilters.length > 0) {
+    const { data } = await supabase
+      .from("recipes")
+      .select(RECIPE_SEARCH_SELECT)
+      .eq("is_published", true)
+      .in("meal_type", mealCategoryFilters)
+      .order("view_count", { ascending: false })
+      .limit(candidateLimit);
+    addCandidates(candidates, data as CandidateRecipe[] | null);
   }
 
-  // Preserve ranking order from RPC
-  let allResults: SearchResultRecipe[] = rpcResults
-    .map((rpcRow) => {
-      const full = recipeMap.get(rpcRow.id);
+  if (recipeCategoryFilters.length > 0) {
+    const { data } = await supabase
+      .from("recipes")
+      .select(RECIPE_SEARCH_SELECT)
+      .eq("is_published", true)
+      .overlaps("categories", recipeCategoryFilters)
+      .order("view_count", { ascending: false })
+      .limit(candidateLimit);
+    addCandidates(candidates, data as CandidateRecipe[] | null);
+  }
+
+  if (candidates.size === 0) {
+    let fallbackQuery = supabase
+      .from("recipes")
+      .select(RECIPE_SEARCH_SELECT)
+      .eq("is_published", true)
+      .order("view_count", { ascending: false })
+      .limit(candidateLimit);
+    if (mealTypeFilter) fallbackQuery = fallbackQuery.eq("meal_type", mealTypeFilter);
+    const { data } = await fallbackQuery;
+    addCandidates(candidates, data as CandidateRecipe[] | null);
+  }
+
+  let candidateRows = Array.from(candidates.values());
+  if (isDifficulty(body.difficulty)) {
+    candidateRows = candidateRows.filter((recipe) => recipe.difficulty === body.difficulty);
+  }
+
+  const ranked: RankedRecipe[] = candidateRows
+    .map((recipe) => {
+      const scores: ScoreBreakdown = {
+        text: scoreText(recipe, query, rawTokens, enhancedTokens),
+        category: scoreCategory(recipe, categoryFilter) + scoreExplicitSuitableFor(recipe, suitableForFilter),
+        profile: scoreProfile(recipe, profile),
+        semantic: clamp(recipe.semanticSimilarity ?? 0, 0, 1),
+        popularity: scorePopularity(recipe),
+      };
+      const totalScore = scores.text + scores.category + scores.profile + scores.semantic * 95 + scores.popularity;
+
       return {
-        id: rpcRow.id,
-        name_mn: rpcRow.name_mn,
-        meal_type: rpcRow.meal_type,
-        calories: rpcRow.calories,
-        suitable_for: full?.suitable_for ?? rpcRow.suitable_for,
-        prep_minutes: full?.prep_minutes ?? 0,
-        difficulty: (full?.difficulty ?? "easy") as Difficulty,
-        image_url: full?.image_url ?? null,
-        description_mn: full?.description_mn ?? null,
-        similarity: rpcRow.similarity,
+        id: recipe.id,
+        name_mn: recipe.name_mn,
+        category: recipe.category,
+        categories: recipe.categories,
+        meal_type: recipe.meal_type,
+        calories: recipe.calories,
+        suitable_for: recipe.suitable_for,
+        prep_minutes: recipe.prep_minutes,
+        difficulty: recipe.difficulty,
+        image_url: recipe.image_url,
+        description_mn: recipe.description_mn,
+        similarity: displaySimilarity(scores),
+        _score: totalScore,
+        _scores: scores,
       };
     })
-    .filter((recipe) => (isDifficulty(body.difficulty) ? recipe.difficulty === body.difficulty : true));
-
-  // ── Category post-filter ───────────────────────────────────────────────────
-  if (categoryFilter) {
-    const categorySet = new Set(categoryFilter);
-    const filtered = allResults.filter((rpcRow) => {
-      const full = recipeMap.get(rpcRow.id);
-      const recipeCategories = full?.categories ?? [];
-      return recipeCategories.some((c) => categorySet.has(c));
+    .sort((a, b) => {
+      if (b._score !== a._score) return b._score - a._score;
+      return b._scores.text - a._scores.text;
     });
-    // Хэрэв filter хийсний дараа хэтэрхий цөөн үр дүн байвал filter-г зөөлрүүлэхгүй —
-    // category-д нийцэхгүй жор буцаахаас цөөн ч гэсэн зөв үр дүн дээр байхыг эрхэмлэнэ
-    allResults = filtered.slice(0, requestedLimit);
-  }
 
-  // ── Dietary post-filter (explicit request only) ───────────────────────────
-  let results = allResults;
-  if (suitableForFilter) {
-    const filtered = suitableForFilter === "vegan"
-      ? allResults.filter((r) => r.suitable_for.includes("vegan"))
-      : allResults.filter((r) => r.suitable_for.includes(suitableForFilter));
-    if (filtered.length > 0) results = filtered;
-  }
+  const results: SearchResultRecipe[] = ranked.slice(0, requestedLimit).map((recipe) => ({
+    id: recipe.id,
+    name_mn: recipe.name_mn,
+    category: recipe.category,
+    categories: recipe.categories,
+    meal_type: recipe.meal_type,
+    calories: recipe.calories,
+    suitable_for: recipe.suitable_for,
+    prep_minutes: recipe.prep_minutes,
+    difficulty: recipe.difficulty,
+    image_url: recipe.image_url,
+    description_mn: recipe.description_mn,
+    similarity: recipe.similarity,
+  }));
 
-  // ── Add Claude reasons for top 3 ──────────────────────────────────────────
   const reasonMap = await buildReasons(query, results);
   for (const recipe of results) {
     const reason = reasonMap.get(recipe.id);
