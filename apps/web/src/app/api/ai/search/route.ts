@@ -445,17 +445,50 @@ async function buildReasons(
   return reasonMap;
 }
 
+// In-memory guest rate limiter (per IP, resets daily)
+const guestRateLimitStore = new Map<string, { count: number; date: string }>();
+const GUEST_DAILY_LIMIT = 10;
+
+function getClientIp(request: NextRequest): string {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    request.headers.get("x-real-ip") ??
+    "unknown"
+  );
+}
+
+function checkGuestRateLimit(ip: string): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  const entry = guestRateLimitStore.get(ip);
+  if (!entry || entry.date !== today) {
+    guestRateLimitStore.set(ip, { count: 1, date: today });
+    return true;
+  }
+  if (entry.count >= GUEST_DAILY_LIMIT) return false;
+  entry.count++;
+  return true;
+}
+
 export async function POST(request: NextRequest) {
   const supabase = await createApiSupabaseClient(request);
   const user = await getAuthenticatedUser(request, supabase);
 
-  if (!user) {
-    return NextResponse.json({ error: "Нэвтрэх шаардлагатай" }, { status: 401 });
-  }
+  let isPro = false;
 
-  const limit = await checkRateLimit(user.id, "/api/ai/search");
-  if (!limit.allowed) {
-    return rateLimitErrorResponse(limit);
+  if (user) {
+    const limit = await checkRateLimit(user.id, "/api/ai/search");
+    if (!limit.allowed) {
+      return rateLimitErrorResponse(limit);
+    }
+    isPro = limit.isPro;
+  } else {
+    const ip = getClientIp(request);
+    if (!checkGuestRateLimit(ip)) {
+      return NextResponse.json(
+        { error: "Өдрийн хайлтын хязгаарт хүрлээ. Нэвтэрснээр илүү их хайх боломжтой." },
+        { status: 429 },
+      );
+    }
   }
 
   let body: SearchRequestBody;
@@ -470,7 +503,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Хайлтын үг оруулна уу" }, { status: 400 });
   }
 
-  const isPro = limit.isPro;
   const maxResults = isPro ? 10 : 5;
   const requestedLimit = normalizeLimit(body.limit, maxResults);
   const candidateLimit = Math.min(Math.max(requestedLimit * 12, 60), 120);
@@ -488,11 +520,13 @@ export async function POST(request: NextRequest) {
   const profileClient = supabase as unknown as ProfileClient;
 
   const [{ data: profileData }, embeddingResult] = await Promise.all([
-    profileClient
-      .from("user_profiles")
-      .select("goal, conditions, allergies, food_style, activity_level")
-      .eq("id", user.id)
-      .maybeSingle(),
+    user
+      ? profileClient
+          .from("user_profiles")
+          .select("goal, conditions, allergies, food_style, activity_level")
+          .eq("id", user.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
     (async () => {
       const openAiApiKey = process.env.OPENAI_API_KEY;
       if (!openAiApiKey) return null;
@@ -667,7 +701,7 @@ export async function POST(request: NextRequest) {
     if (reason) recipe.reason = reason;
   }
 
-  await logAiRequest(user.id, "/api/ai/search");
+  if (user) await logAiRequest(user.id, "/api/ai/search");
   return NextResponse.json({
     recipes: results,
     query,

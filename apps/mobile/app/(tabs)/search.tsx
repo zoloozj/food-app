@@ -137,25 +137,12 @@ export default function SearchScreen() {
     isError: aiError,
   } = useMutation({
     mutationFn: async ({ searchText, categories }: AiSearchVariables) => {
-      if (session) {
-        const res = await api.post<SearchResponse>('/api/ai/search', {
-          query: searchText,
-          limit: 10,
-          ...(categories.length > 0 ? { categories } : {}),
-        })
-        return (res.data.recipes ?? []) as SearchRecipeResult[]
-      }
-      // Guest: basic text search via public /api/recipes
-      const res = await api.get<RecipesResponse>('/api/recipes', {
-        params: {
-          q: searchText,
-          limit: 10,
-          sort: 'popular',
-          fallback: false,
-          ...(categories.length === 1 ? { category: categories[0] } : {}),
-        },
+      const res = await api.post<SearchResponse>('/api/ai/search', {
+        query: searchText,
+        limit: session ? 10 : 5,
+        ...(categories.length > 0 ? { categories } : {}),
       })
-      return getRecipes(res.data) as unknown as SearchRecipeResult[]
+      return (res.data.recipes ?? []) as SearchRecipeResult[]
     },
     onSuccess: (data) => {
       setAiResults(data)
