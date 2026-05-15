@@ -4,6 +4,7 @@ import { OPENAI_MODEL, getOpenAIClient } from "@/lib/claude/client";
 import type { Difficulty, MealType, Recipe, RecipeCategory } from "@/types/database";
 
 import { checkRateLimit, logAiRequest, rateLimitErrorResponse } from "@/lib/utils/rate-limit";
+import { transliterateQuery } from "@/lib/utils/transliterate";
 
 import { createApiSupabaseClient, getAuthenticatedUser } from "../../_supabase";
 
@@ -532,10 +533,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Хүсэлт буруу байна" }, { status: 400 });
   }
 
-  const query = body.query?.trim();
-  if (!query) {
+  const rawQuery = body.query?.trim();
+  if (!rawQuery) {
     return NextResponse.json({ error: "Хайлтын үг оруулна уу" }, { status: 400 });
   }
+
+  // Latin → Cyrillic: "buuz" → "бууз", "khuushuur" → "хуушуур"
+  const transliterated = transliterateQuery(rawQuery);
+  const query = transliterated ?? rawQuery;
+  const didTransliterate = transliterated !== null;
 
   const maxResults = isPro ? 10 : 5;
   const requestedLimit = normalizeLimit(body.limit, maxResults);
@@ -774,6 +780,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({
     recipes: results,
     query,
+    ...(didTransliterate ? { transliterated_query: query } : {}),
     is_limited: !isPro,
   });
 }
