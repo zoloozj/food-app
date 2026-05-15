@@ -35,6 +35,16 @@ type SearchRecipesRpc = (
   args: { query_embedding: number[]; match_count: number; filter_meal_type: string | null },
 ) => Promise<{ data: RpcSearchResult[] | null; error: { message: string } | null }>;
 
+type TrigramRpcResult = {
+  id: string;
+  trgm_similarity: number;
+};
+
+type SearchRecipesByTrigramRpc = (
+  fn: "search_recipes_by_trigram",
+  args: { query_text: string; similarity_threshold: number; result_limit: number },
+) => Promise<{ data: TrigramRpcResult[] | null; error: { message: string } | null }>;
+
 type CandidateRecipe = Pick<
   Recipe,
   | "id"
@@ -58,6 +68,7 @@ type CandidateRecipe = Pick<
 
 type CandidateWithSimilarity = CandidateRecipe & {
   semanticSimilarity?: number;
+  trigramSimilarity?: number;
 };
 
 type SearchUserProfile = {
@@ -101,6 +112,7 @@ type ScoreBreakdown = {
   category: number;
   profile: number;
   semantic: number;
+  trigram: number;
   popularity: number;
 };
 
@@ -373,27 +385,49 @@ function scorePopularity(recipe: CandidateRecipe): number {
 }
 
 function displaySimilarity(scores: ScoreBreakdown): number {
-  const text = Math.min(scores.text / 520, 1) * 0.56;
-  const category = Math.min(Math.max(scores.category, 0) / 215, 1) * 0.16;
-  const semantic = Math.max(scores.semantic, 0) * 0.22;
-  const profile = Math.min(Math.max(scores.profile, 0) / 55, 1) * 0.04;
+  // Weights sum to 1.0: text 50%, semantic 20%, category 14%, trigram 12%, profile 2%, popularity 2%
+  const text = Math.min(scores.text / 520, 1) * 0.50;
+  const semantic = Math.max(scores.semantic, 0) * 0.20;
+  const category = Math.min(Math.max(scores.category, 0) / 215, 1) * 0.14;
+  const trigram = Math.min(scores.trigram / 200, 1) * 0.12;
+  const profile = Math.min(Math.max(scores.profile, 0) / 55, 1) * 0.02;
   const popularity = Math.min(scores.popularity / 24, 1) * 0.02;
-  return clamp(text + category + semantic + profile + popularity, 0.05, 0.99);
+  return clamp(text + semantic + category + trigram + profile + popularity, 0.05, 0.99);
 }
 
 function addCandidates(
   candidates: Map<string, CandidateWithSimilarity>,
   rows: CandidateRecipe[] | null | undefined,
   semanticById?: Map<string, number>,
+  trigramById?: Map<string, number>,
 ): void {
   for (const row of rows ?? []) {
     const current = candidates.get(row.id);
     const semanticSimilarity = semanticById?.get(row.id);
+    const trigramSimilarity = trigramById?.get(row.id);
 
     candidates.set(row.id, {
       ...(current ?? row),
       ...row,
       semanticSimilarity: Math.max(current?.semanticSimilarity ?? 0, semanticSimilarity ?? 0),
+      trigramSimilarity: Math.max(current?.trigramSimilarity ?? 0, trigramSimilarity ?? 0),
+    });
+  }
+}
+
+function addTrigramOnlyCandidates(
+  candidates: Map<string, CandidateWithSimilarity>,
+  fullRows: CandidateRecipe[] | null | undefined,
+  trigramById: Map<string, number>,
+): void {
+  for (const row of fullRows ?? []) {
+    const trgSim = trigramById.get(row.id) ?? 0;
+    const current = candidates.get(row.id);
+    candidates.set(row.id, {
+      ...(current ?? row),
+      ...row,
+      semanticSimilarity: current?.semanticSimilarity ?? 0,
+      trigramSimilarity: Math.max(current?.trigramSimilarity ?? 0, trgSim),
     });
   }
 }
@@ -605,6 +639,33 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // Source 5: Trigram fuzzy search — catches typos and partial Cyrillic matches
+  if (query.length >= 2) {
+    try {
+      const trigramRpc = supabase.rpc.bind(supabase) as unknown as SearchRecipesByTrigramRpc;
+      const trigramResult = await trigramRpc("search_recipes_by_trigram", {
+        query_text: query,
+        similarity_threshold: 0.25,
+        result_limit: candidateLimit,
+      });
+      if (trigramResult.error) throw new Error(trigramResult.error.message);
+
+      const trigramRows = trigramResult.data ?? [];
+      if (trigramRows.length > 0) {
+        const trigramById = new Map(trigramRows.map((r) => [r.id, r.trgm_similarity]));
+        const trigramIds = trigramRows.map((r) => r.id);
+        const { data: trigramFull, error: trigramFetchError } = await supabase
+          .from("recipes")
+          .select(RECIPE_SEARCH_SELECT)
+          .in("id", trigramIds);
+        if (trigramFetchError) throw new Error(trigramFetchError.message);
+        addTrigramOnlyCandidates(candidates, trigramFull as CandidateRecipe[] | null, trigramById);
+      }
+    } catch (error) {
+      console.warn("Trigram search failed", { details: getErrorMessage(error) });
+    }
+  }
+
   const mealCategoryFilters = categoryFilter.filter(isMealType);
   const recipeCategoryFilters = categoryFilter.filter(isRecipeCategory);
 
@@ -649,14 +710,22 @@ export async function POST(request: NextRequest) {
 
   const ranked: RankedRecipe[] = candidateRows
     .map((recipe) => {
+      const trigramSim = clamp(recipe.trigramSimilarity ?? 0, 0, 1);
       const scores: ScoreBreakdown = {
         text: scoreText(recipe, query, rawTokens, enhancedTokens),
         category: scoreCategory(recipe, categoryFilter) + scoreExplicitSuitableFor(recipe, suitableForFilter),
         profile: scoreProfile(recipe, profile),
         semantic: clamp(recipe.semanticSimilarity ?? 0, 0, 1),
+        trigram: trigramSim * 200,
         popularity: scorePopularity(recipe),
       };
-      const totalScore = scores.text + scores.category + scores.profile + scores.semantic * 95 + scores.popularity;
+      const totalScore =
+        scores.text +
+        scores.category +
+        scores.profile +
+        scores.semantic * 95 +
+        scores.trigram +
+        scores.popularity;
 
       return {
         id: recipe.id,
