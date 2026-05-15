@@ -151,6 +151,7 @@ export default function SearchScreen() {
           q: searchText,
           limit: 10,
           sort: 'popular',
+          fallback: false,
           ...(categories.length === 1 ? { category: categories[0] } : {}),
         },
       })

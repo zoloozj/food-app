@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
       .limit(limit);
 
     if (q) {
-      query = query.ilike("name_mn", `%${q}%`);
+      query = query.or(`name_mn.ilike.%${q}%,name_en.ilike.%${q}%,description_mn.ilike.%${q}%`);
     }
 
     if (suitableFor) {
