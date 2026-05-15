@@ -108,81 +108,6 @@ const WORD_MAP: Record<string, string> = {
   diet: "диет",
 };
 
-// ── 2. Phonetic rules (digraphs first, then single chars) ─────────────────
-
-// Ordered: longest patterns first to avoid partial matches
-const DIGRAPHS: [string, string][] = [
-  ["kh", "х"],
-  ["sh", "ш"],
-  ["ch", "ч"],
-  ["ts", "ц"],
-  ["zh", "ж"],
-  ["ng", "нг"],
-  ["aa", "аа"],
-  ["oo", "оо"],
-  ["uu", "уу"],
-  ["ee", "ий"],
-  ["ii", "ий"],
-  ["oe", "ө"],
-  ["ue", "ү"],
-  ["yo", "ё"],
-];
-
-const CHAR_MAP: Record<string, string> = {
-  a: "а",
-  b: "б",
-  c: "к",
-  d: "д",
-  e: "э",
-  f: "ф",
-  g: "г",
-  h: "х",
-  i: "и",
-  j: "ж",
-  k: "к",
-  l: "л",
-  m: "м",
-  n: "н",
-  o: "о",
-  p: "п",
-  q: "к",
-  r: "р",
-  s: "с",
-  t: "т",
-  u: "у",
-  v: "в",
-  w: "в",
-  x: "кс",
-  y: "й",
-  z: "з",
-};
-
-function phoneticWord(word: string): string {
-  let result = "";
-  let i = 0;
-  const lower = word.toLowerCase();
-
-  while (i < lower.length) {
-    let matched = false;
-
-    for (const [di, cy] of DIGRAPHS) {
-      if (lower.startsWith(di, i)) {
-        result += cy;
-        i += di.length;
-        matched = true;
-        break;
-      }
-    }
-
-    if (!matched) {
-      result += CHAR_MAP[lower[i]] ?? lower[i];
-      i++;
-    }
-  }
-
-  return result;
-}
-
 // ── Public API ─────────────────────────────────────────────────────────────
 
 export function isLatinText(text: string): boolean {
@@ -193,9 +118,13 @@ export function isLatinText(text: string): boolean {
 
 /**
  * Transliterate a Latin query to Mongolian Cyrillic.
- * Returns null if the text is not Latin (already Cyrillic or mixed).
+ * Returns null if:
+ *   - text is not Latin (already Cyrillic or mixed), OR
+ *   - no word in the query is found in the dictionary (e.g. real English words
+ *     like "Lemonade", "Pasta" are left untouched so exact name_en matches work).
  *
- * Process: try full-phrase dict → try word-by-word dict → phonetic fallback.
+ * Process: full-phrase dict → word-by-word dict (unknown words kept as-is).
+ * Phonetic rules are intentionally NOT applied to avoid mangling real English words.
  */
 export function transliterateQuery(text: string): string | null {
   if (!isLatinText(text)) return null;
@@ -205,8 +134,14 @@ export function transliterateQuery(text: string): string | null {
   // Full-phrase match
   if (WORD_MAP[lower]) return WORD_MAP[lower];
 
-  // Word-by-word: dict first, phonetic fallback for unknowns
+  // Word-by-word: only replace words found in the dictionary
   const words = lower.split(/\s+/);
-  const converted = words.map((word) => WORD_MAP[word] ?? phoneticWord(word));
+  const converted = words.map((word) => WORD_MAP[word] ?? word);
+
+  // Only signal a transliteration if at least one word was actually converted,
+  // otherwise return null so the original query is used unchanged.
+  const anyConverted = words.some((word) => WORD_MAP[word] !== undefined);
+  if (!anyConverted) return null;
+
   return converted.join(" ");
 }
